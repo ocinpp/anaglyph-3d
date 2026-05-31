@@ -34,17 +34,53 @@
 }
 
 @layer components {
-  /* Cross-eye center divider */
-  #c3d.cross-eye::after {
-    content: "";
+  /* Stereo split dividers (cross-eye / parallel / over-under) */
+  #c3d.split-v + .split-divider-v,
+  #c3d.split-h + .split-divider-h {
+    display: block;
+  }
+  .split-divider-v,
+  .split-divider-h {
+    display: none;
     position: fixed;
+    background: rgba(255, 255, 255, 0.15);
+    z-index: 2;
+    pointer-events: none;
+  }
+  .split-divider-v {
     top: 0;
     bottom: 0;
     left: 50%;
     width: 2px;
-    background: rgba(255, 255, 255, 0.15);
-    z-index: 2;
+  }
+  .split-divider-h {
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 2px;
+  }
+
+  /* Perf HUD (?debug) */
+  #perf {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 200;
+    background: rgba(0, 0, 0, 0.75);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    padding: 4px 9px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--color-accent);
     pointer-events: none;
+    white-space: nowrap;
+  }
+
+  /* Inline button row for share + reset-all */
+  .panel .btnrow .btn {
+    padding: 8px;
+    font-size: 11px;
   }
 
   /* Range slider thumb (Tailwind has no native helper for this) */

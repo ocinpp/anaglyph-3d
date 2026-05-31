@@ -15,6 +15,8 @@
   </head>
   <body>
     <canvas id="c3d"></canvas>
+    <div class="split-divider-v"></div>
+    <div class="split-divider-h"></div>
     <div class="vignette"></div>
 
     <div class="panel" id="panel">
@@ -73,6 +75,8 @@
           <option value="rg-true">Red/Green — True Color</option>
           <option value="rb-true">Red/Blue — True Color</option>
           <option value="ce">Cross-Eye (No Glasses)</option>
+          <option value="parallel">Parallel SBS (VR / Cardboard)</option>
+          <option value="ou">Over / Under (VR)</option>
         </select>
       </div>
       <div class="divider"></div>
@@ -113,8 +117,16 @@
       <button class="btn" id="b2d" style="margin-bottom: 7px">
         <i class="fas fa-image"></i> 2D Image Anaglyph
       </button>
-      <button class="btn" id="bReset">
-        <i class="fas fa-undo"></i> Reset View
+      <div class="btnrow" style="margin-bottom: 7px">
+        <button class="btn" id="bReset">
+          <i class="fas fa-undo"></i> Reset Camera
+        </button>
+        <button class="btn" id="bResetAll">
+          <i class="fas fa-rotate-left"></i> Reset All
+        </button>
+      </div>
+      <button class="btn" id="bShare">
+        <i class="fas fa-link"></i> Copy Share Link
       </button>
     </div>
 
@@ -164,6 +176,8 @@
               <option value="rc-true">Red/Cyan — True Color</option>
               <option value="ab-half">Amber/Blue — Half-Color</option>
               <option value="ce">Cross-Eye (No Glasses)</option>
+              <option value="parallel">Parallel SBS (VR)</option>
+              <option value="ou">Over / Under (VR)</option>
             </select>
           </div>
           <div class="cg">
@@ -220,10 +234,19 @@
             <button class="btn" id="bUploadDepth">
               <i class="fas fa-mountain"></i> Upload Depth
             </button>
-            <button class="btn" id="bDownload">
-              <i class="fas fa-download"></i> Download PNG
-            </button>
           </div>
+          <div class="cg" style="margin-top: 10px">
+            <div class="cl">Download Format</div>
+            <select id="selFormat" aria-label="Download format">
+              <option value="png" selected>PNG (lossless)</option>
+              <option value="jpeg">JPEG (smaller)</option>
+              <option value="webp">WebP</option>
+            </select>
+          </div>
+          <button class="btn" id="bDownload">
+            <i class="fas fa-download"></i>
+            <span id="bDownloadLabel">Download PNG</span>
+          </button>
           <input type="file" id="fSourceInput" accept="image/*" />
           <input type="file" id="fDepthInput" accept="image/*" />
         </div>
