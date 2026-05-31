@@ -136,91 +136,97 @@
       aria-hidden="true"
     >
       <div class="modal">
-        <div class="mhead">
-          <div class="mtitle" id="modalTitle">2D Depth-Map Anaglyph</div>
-          <button class="mclose" id="mclose" aria-label="Close">
-            <i class="fas fa-times"></i>
-          </button>
-        </div>
-        <div class="mdesc">
-          <strong>Dubois</strong> and <strong>Half-Color</strong> algorithms
-          minimize retinal rivalry and color ghosting compared to True Color.
-          Use <strong>Cross-Eye</strong> mode to view without glasses.
-        </div>
-        <div class="cbox">
-          <canvas id="c2d" width="800" height="500"></canvas>
-          <div class="depth-badge" id="depthBadge">DEPTH MAP</div>
-        </div>
-        <div class="cg">
-          <div class="cl">View Mode & Algorithm</div>
-          <select id="sel2dMode">
-            <option value="rc-dubois" selected>Red/Cyan — Dubois (Best)</option>
-            <option value="rc-half">Red/Cyan — Half-Color</option>
-            <option value="rc-true">Red/Cyan — True Color</option>
-            <option value="ab-half">Amber/Blue — Half-Color</option>
-            <option value="ce">Cross-Eye (No Glasses)</option>
-          </select>
-        </div>
-        <div class="cg">
-          <div class="cl">
-            <div class="cl-left">
-              Parallax Strength
-              <span class="crec" id="recOff">(Glasses: 10-20px)</span>
-            </div>
-            <span class="cv" id="vOff">12px</span>
+        <div class="modal-left">
+          <div class="cbox">
+            <canvas id="c2d" width="800" height="500"></canvas>
+            <div class="depth-badge" id="depthBadge">DEPTH MAP</div>
           </div>
-          <input
-            type="range"
-            id="sOff"
-            min="0"
-            max="60"
-            step="1"
-            value="12"
-            aria-label="Parallax strength"
-          />
         </div>
-        <div class="cg">
-          <div class="cl">
-            <div class="cl-left">
-              Convergence
-              <span class="crec" id="recConv">(Glasses: 0.25-0.40)</span>
-            </div>
-            <span class="cv" id="vConv">0.30</span>
+        <div class="modal-right">
+          <div class="mhead">
+            <div class="mtitle" id="modalTitle">2D Depth-Map Anaglyph</div>
+            <button class="mclose" id="mclose" aria-label="Close">
+              <i class="fas fa-times"></i>
+            </button>
           </div>
-          <input
-            type="range"
-            id="sConv"
-            min="0"
-            max="1"
-            step="0.01"
-            value="0.30"
-            aria-label="Convergence"
-          />
+          <div class="mdesc">
+            <strong>Dubois</strong> and <strong>Half-Color</strong> algorithms
+            minimize retinal rivalry and color ghosting compared to True Color.
+            Use <strong>Cross-Eye</strong> mode to view without glasses.
+          </div>
+          <div class="cg">
+            <div class="cl">View Mode & Algorithm</div>
+            <select id="sel2dMode">
+              <option value="rc-dubois" selected>
+                Red/Cyan — Dubois (Best)
+              </option>
+              <option value="rc-half">Red/Cyan — Half-Color</option>
+              <option value="rc-true">Red/Cyan — True Color</option>
+              <option value="ab-half">Amber/Blue — Half-Color</option>
+              <option value="ce">Cross-Eye (No Glasses)</option>
+            </select>
+          </div>
+          <div class="cg">
+            <div class="cl">
+              <div class="cl-left">
+                Parallax Strength
+                <span class="crec" id="recOff">(Glasses: 10-20px)</span>
+              </div>
+              <span class="cv" id="vOff">12px</span>
+            </div>
+            <input
+              type="range"
+              id="sOff"
+              min="0"
+              max="60"
+              step="1"
+              value="12"
+              aria-label="Parallax strength"
+            />
+          </div>
+          <div class="cg">
+            <div class="cl">
+              <div class="cl-left">
+                Convergence
+                <span class="crec" id="recConv">(Glasses: 0.25-0.40)</span>
+              </div>
+              <span class="cv" id="vConv">0.30</span>
+            </div>
+            <input
+              type="range"
+              id="sConv"
+              min="0"
+              max="1"
+              step="0.01"
+              value="0.30"
+              aria-label="Convergence"
+            />
+          </div>
+          <div class="trow">
+            <span id="lblDepth">Preview Depth Map</span>
+            <div
+              class="tog"
+              id="tDepth"
+              role="switch"
+              tabindex="0"
+              aria-checked="false"
+              aria-labelledby="lblDepth"
+            ></div>
+          </div>
+          <div class="btnrow">
+            <button class="btn" id="bUpload">
+              <i class="fas fa-upload"></i> Upload Image
+            </button>
+            <button class="btn" id="bUploadDepth">
+              <i class="fas fa-mountain"></i> Upload Depth
+            </button>
+            <button class="btn" id="bDownload">
+              <i class="fas fa-download"></i> Download PNG
+            </button>
+          </div>
+          <input type="file" id="fSourceInput" accept="image/*" />
+          <input type="file" id="fDepthInput" accept="image/*" />
         </div>
-        <div class="trow">
-          <span id="lblDepth">Preview Depth Map</span>
-          <div
-            class="tog"
-            id="tDepth"
-            role="switch"
-            tabindex="0"
-            aria-checked="false"
-            aria-labelledby="lblDepth"
-          ></div>
-        </div>
-        <div class="btnrow">
-          <button class="btn" id="bUpload">
-            <i class="fas fa-upload"></i> Upload Image
-          </button>
-          <button class="btn" id="bUploadDepth">
-            <i class="fas fa-mountain"></i> Upload Depth
-          </button>
-          <button class="btn" id="bDownload">
-            <i class="fas fa-download"></i> Download PNG
-          </button>
-        </div>
-        <input type="file" id="fSourceInput" accept="image/*" />
-        <input type="file" id="fDepthInput" accept="image/*" />
       </div>
     </div>
 
