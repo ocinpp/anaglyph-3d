@@ -1,0 +1,1478 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Anaglyph 3D Studio</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    />
+    <style>
+      :root {
+        --bg: #06060a;
+        --fg: #e4e4ec;
+        --muted: #6e6e82;
+        --accent: #e8a838;
+        --accent-dim: rgba(232, 168, 56, 0.25);
+        --card: #0e0e16;
+        --border: #1c1c2c;
+        --panel: rgba(10, 10, 16, 0.88);
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family: "Space Grotesk", sans-serif;
+        background: var(--bg);
+        color: var(--fg);
+        overflow: hidden;
+        width: 100vw;
+        height: 100vh;
+      }
+      #c3d {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 0;
+        display: block;
+      }
+      #c3d.cross-eye::after {
+        content: "";
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 50%;
+        width: 2px;
+        background: rgba(255, 255, 255, 0.15);
+        z-index: 2;
+        pointer-events: none;
+      }
+      .vignette {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 1;
+        background: radial-gradient(
+          ellipse at center,
+          transparent 55%,
+          rgba(0, 0, 0, 0.5) 100%
+        );
+      }
+      .panel {
+        position: fixed;
+        top: 16px;
+        left: 16px;
+        width: 270px;
+        background: var(--panel);
+        backdrop-filter: blur(24px);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 22px;
+        z-index: 10;
+        transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .panel.collapsed {
+        transform: translateX(-252px);
+      }
+      .panel-toggle {
+        position: absolute;
+        top: 10px;
+        right: -38px;
+        width: 32px;
+        height: 32px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        color: var(--fg);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+      }
+      .panel-toggle:hover {
+        background: var(--accent);
+        color: var(--bg);
+      }
+      .ptitle {
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.5px;
+      }
+      .psub {
+        font-size: 11px;
+        color: var(--muted);
+        margin: 2px 0 18px;
+      }
+      .cg {
+        margin-bottom: 14px;
+      }
+      .cl {
+        font-size: 10px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 1.1px;
+        color: var(--muted);
+        margin-bottom: 5px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .cl-left {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .cv {
+        font-family: "JetBrains Mono", monospace;
+        color: var(--accent);
+        font-size: 10px;
+      }
+      .crec {
+        font-size: 9px;
+        font-weight: 400;
+        font-style: italic;
+        color: var(--muted);
+        opacity: 0.7;
+        letter-spacing: 0;
+        text-transform: none;
+        transition: opacity 0.2s;
+      }
+      input[type="range"] {
+        -webkit-appearance: none;
+        width: 100%;
+        height: 4px;
+        background: var(--border);
+        border-radius: 2px;
+        outline: none;
+        cursor: pointer;
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 10px var(--accent-dim);
+        cursor: pointer;
+      }
+      select {
+        width: 100%;
+        padding: 7px 10px;
+        background: var(--card);
+        color: var(--fg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-family: inherit;
+        font-size: 12px;
+        outline: none;
+        cursor: pointer;
+      }
+      select:focus {
+        border-color: var(--accent);
+      }
+      .trow {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 6px 0;
+      }
+      .trow span {
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .tog {
+        position: relative;
+        width: 40px;
+        height: 22px;
+        background: var(--border);
+        border-radius: 11px;
+        cursor: pointer;
+        transition: background 0.2s;
+        flex-shrink: 0;
+      }
+      .tog.on {
+        background: var(--accent);
+      }
+      .tog::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 18px;
+        height: 18px;
+        background: #fff;
+        border-radius: 50%;
+        transition: transform 0.2s;
+      }
+      .tog.on::after {
+        transform: translateX(18px);
+      }
+      .divider {
+        height: 1px;
+        background: var(--border);
+        margin: 14px 0;
+      }
+      .btn {
+        width: 100%;
+        padding: 9px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--card);
+        color: var(--fg);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+      }
+      .btn:hover {
+        background: var(--accent);
+        color: var(--bg);
+        border-color: var(--accent);
+      }
+      .infobar {
+        position: fixed;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--panel);
+        backdrop-filter: blur(20px);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 20px;
+        z-index: 10;
+        font-size: 11px;
+        color: var(--muted);
+        text-align: center;
+        white-space: nowrap;
+        max-width: 94vw;
+        overflow: hidden;
+      }
+      .infobar .a {
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .modal-bg {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.82);
+        backdrop-filter: blur(10px);
+        z-index: 100;
+        display: none;
+        align-items: center;
+        justify-content: center;
+      }
+      .modal-bg.show {
+        display: flex;
+      }
+      .modal {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 28px;
+        max-width: 860px;
+        width: 92%;
+        max-height: 90vh;
+        overflow-y: auto;
+      }
+      .mhead {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 18px;
+      }
+      .mtitle {
+        font-size: 18px;
+        font-weight: 700;
+      }
+      .mclose {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        color: var(--fg);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+      }
+      .mclose:hover {
+        background: var(--accent);
+        color: var(--bg);
+      }
+      .cbox {
+        background: #000;
+        border-radius: 10px;
+        overflow: hidden;
+        margin-bottom: 16px;
+        position: relative;
+      }
+      .cbox canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .depth-badge {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        background: rgba(0, 0, 0, 0.7);
+        color: #0f0;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 10px;
+        padding: 3px 8px;
+        border-radius: 4px;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.2s;
+      }
+      .depth-badge.show {
+        opacity: 1;
+      }
+      .mdesc {
+        font-size: 12px;
+        color: var(--muted);
+        margin-bottom: 14px;
+        line-height: 1.6;
+      }
+      .btnrow {
+        display: flex;
+        gap: 8px;
+        margin-top: 12px;
+        flex-wrap: wrap;
+      }
+      .btnrow .btn {
+        flex: 1;
+        min-width: 100px;
+      }
+      input[type="file"] {
+        display: none;
+      }
+      .toast {
+        position: fixed;
+        top: 24px;
+        right: 24px;
+        background: var(--card);
+        border: 1px solid var(--accent);
+        border-radius: 10px;
+        padding: 12px 20px;
+        z-index: 200;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--accent);
+        transform: translateX(140%);
+        transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        pointer-events: none;
+      }
+      .toast.show {
+        transform: translateX(0);
+      }
+      @media (max-width: 600px) {
+        .panel {
+          width: 220px;
+          padding: 14px;
+          font-size: 11px;
+        }
+        .infobar {
+          display: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation: none !important;
+          transition-duration: 0s !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="c3d"></canvas>
+    <div class="vignette"></div>
+
+    <div class="panel" id="panel">
+      <button class="panel-toggle" id="ptoggle" aria-label="Toggle panel">
+        <i class="fas fa-chevron-left"></i>
+      </button>
+      <div class="ptitle">Anaglyph 3D</div>
+      <div class="psub">Stereoscopic Rendering Studio</div>
+      <div class="cg">
+        <div class="cl">
+          Eye Separation <span class="cv" id="vSep">0.32</span>
+        </div>
+        <input
+          type="range"
+          id="sSep"
+          min="0.02"
+          max="1.2"
+          step="0.02"
+          value="0.32"
+        />
+      </div>
+      <div class="cg">
+        <div class="cl">Field of View <span class="cv" id="vFov">65</span></div>
+        <input type="range" id="sFov" min="30" max="110" step="1" value="65" />
+      </div>
+      <div class="cg">
+        <div class="cl">View Mode & Algorithm</div>
+        <select id="selMode">
+          <option value="rc-dubois" selected>Red/Cyan — Dubois (Best)</option>
+          <option value="rc-half">Red/Cyan — Half-Color</option>
+          <option value="rc-true">Red/Cyan — True Color</option>
+          <option value="ab-half">Amber/Blue — Half-Color</option>
+          <option value="rg-true">Red/Green — True Color</option>
+          <option value="rb-true">Red/Blue — True Color</option>
+          <option value="ce">Cross-Eye (No Glasses)</option>
+        </select>
+      </div>
+      <div class="divider"></div>
+      <div class="trow">
+        <span>Auto Rotate</span>
+        <div class="tog on" id="tRotate"></div>
+      </div>
+      <div class="trow">
+        <span>Depth Grid</span>
+        <div class="tog on" id="tGrid"></div>
+      </div>
+      <div class="trow">
+        <span>Particles</span>
+        <div class="tog on" id="tParticles"></div>
+      </div>
+      <div class="divider"></div>
+      <button class="btn" id="b2d" style="margin-bottom: 7px">
+        <i class="fas fa-image"></i> 2D Image Anaglyph
+      </button>
+      <button class="btn" id="bReset">
+        <i class="fas fa-undo"></i> Reset View
+      </button>
+    </div>
+
+    <div class="infobar" id="infobar">
+      <span class="a">Drag</span> to orbit &bull;
+      <span class="a">Scroll</span> to zoom &bull;
+      <span id="infobarMode"
+        >Left eye = <span class="a">Red</span> &bull; Right eye =
+        <span class="a">Cyan</span></span
+      >
+    </div>
+
+    <div class="modal-bg" id="modal">
+      <div class="modal">
+        <div class="mhead">
+          <div class="mtitle">2D Depth-Map Anaglyph</div>
+          <button class="mclose" id="mclose" aria-label="Close">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        <div class="mdesc">
+          <strong>Dubois</strong> and <strong>Half-Color</strong> algorithms
+          minimize retinal rivalry and color ghosting compared to True Color.
+          Use <strong>Cross-Eye</strong> mode to view without glasses.
+        </div>
+        <div class="cbox">
+          <canvas id="c2d" width="800" height="500"></canvas>
+          <div class="depth-badge" id="depthBadge">DEPTH MAP</div>
+        </div>
+        <div class="cg">
+          <div class="cl">View Mode & Algorithm</div>
+          <select id="sel2dMode">
+            <option value="rc-dubois" selected>Red/Cyan — Dubois (Best)</option>
+            <option value="rc-half">Red/Cyan — Half-Color</option>
+            <option value="rc-true">Red/Cyan — True Color</option>
+            <option value="ab-half">Amber/Blue — Half-Color</option>
+            <option value="ce">Cross-Eye (No Glasses)</option>
+          </select>
+        </div>
+        <div class="cg">
+          <div class="cl">
+            <div class="cl-left">
+              Parallax Strength
+              <span class="crec" id="recOff">(Glasses: 10-20px)</span>
+            </div>
+            <span class="cv" id="vOff">12px</span>
+          </div>
+          <input type="range" id="sOff" min="0" max="60" step="1" value="12" />
+        </div>
+        <div class="cg">
+          <div class="cl">
+            <div class="cl-left">
+              Convergence
+              <span class="crec" id="recConv">(Glasses: 0.25-0.40)</span>
+            </div>
+            <span class="cv" id="vConv">0.30</span>
+          </div>
+          <input
+            type="range"
+            id="sConv"
+            min="0"
+            max="1"
+            step="0.01"
+            value="0.30"
+          />
+        </div>
+        <div class="trow">
+          <span>Preview Depth Map</span>
+          <div class="tog" id="tDepth"></div>
+        </div>
+        <div class="btnrow">
+          <button class="btn" id="bUpload">
+            <i class="fas fa-upload"></i> Upload Image
+          </button>
+          <button class="btn" id="bUploadDepth">
+            <i class="fas fa-mountain"></i> Upload Depth
+          </button>
+          <button class="btn" id="bDownload">
+            <i class="fas fa-download"></i> Download PNG
+          </button>
+        </div>
+        <input type="file" id="fSourceInput" accept="image/*" />
+        <input type="file" id="fDepthInput" accept="image/*" />
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+      }
+    </script>
+
+    <script type="module">
+      import * as THREE from "three";
+      import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+      const toastEl = document.getElementById("toast");
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 3000);
+      }
+
+      const cfg = {
+        eyeSep: 0.32,
+        fov: 65,
+        mode: "rc-dubois",
+        autoRotate: true,
+        grid: true,
+        particles: true,
+      };
+
+      /* ══════════════════════════════════════
+       Anaglyph Algorithms & Matrices
+       Column-major for WebGL & Canvas
+       ══════════════════════════════════════ */
+      const anaglyphModes = {
+        "rc-true": {
+          isCrossEye: false,
+          isGlasses: true,
+          glassesDesc:
+            'Left eye = <span class="a">Red</span> &bull; Right eye = <span class="a">Cyan</span>',
+          lMat: [1, 0, 0, 0, 0, 0, 0, 0, 0],
+          rMat: [0, 0, 0, 0, 1, 0, 0, 0, 1],
+        },
+        "rc-half": {
+          isCrossEye: false,
+          isGlasses: true,
+          glassesDesc:
+            'Left eye = <span class="a">Red (Luma)</span> &bull; Right eye = <span class="a">Cyan</span>',
+          lMat: [0.299, 0, 0, 0.587, 0, 0, 0.114, 0, 0],
+          rMat: [0, 0, 0, 0, 1, 0, 0, 0, 1],
+        },
+        "rc-dubois": {
+          isCrossEye: false,
+          isGlasses: true,
+          glassesDesc:
+            'Left eye = <span class="a">Red (Dubois)</span> &bull; Right eye = <span class="a">Cyan (Dubois)</span>',
+          lMat: [
+            0.437, -0.062, -0.048, 0.449, -0.062, -0.049, 0.164, -0.024, -0.018,
+          ],
+          rMat: [
+            -0.011, 0.377, 0.026, -0.032, 0.761, 0.093, -0.007, 0.009, 0.812,
+          ],
+        },
+        "ab-half": {
+          isCrossEye: false,
+          isGlasses: true,
+          glassesDesc:
+            'Left eye = <span class="a">Amber (Luma)</span> &bull; Right eye = <span class="a">Blue</span>',
+          lMat: [0.299, 0.299, 0, 0.587, 0.587, 0, 0.114, 0.114, 0],
+          rMat: [0, 0, 0, 0, 0, 0, 0, 0, 1],
+        },
+        "rg-true": {
+          isCrossEye: false,
+          isGlasses: true,
+          glassesDesc:
+            'Left eye = <span class="a">Red</span> &bull; Right eye = <span class="a">Green</span>',
+          lMat: [1, 0, 0, 0, 0, 0, 0, 0, 0],
+          rMat: [0, 0, 0, 0, 1, 0, 0, 0, 0],
+        },
+        "rb-true": {
+          isCrossEye: false,
+          isGlasses: true,
+          glassesDesc:
+            'Left eye = <span class="a">Red</span> &bull; Right eye = <span class="a">Blue</span>',
+          lMat: [1, 0, 0, 0, 0, 0, 0, 0, 0],
+          rMat: [0, 0, 0, 0, 0, 0, 0, 0, 1],
+        },
+        ce: {
+          isCrossEye: true,
+          isGlasses: false,
+          glassesDesc:
+            'Cross your eyes to see 3D — <span class="a">No glasses needed</span>',
+        },
+      };
+
+      const canvas3d = document.getElementById("c3d");
+      const renderer = new THREE.WebGLRenderer({
+        canvas: canvas3d,
+        antialias: true,
+        powerPreference: "high-performance",
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setClearColor(0x06060a);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.1;
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x06060a, 0.018);
+      const camera = new THREE.PerspectiveCamera(
+        cfg.fov,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        200,
+      );
+      camera.position.set(0, 4, 14);
+
+      const controls = new OrbitControls(camera, canvas3d);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.autoRotate = true;
+      controls.autoRotateSpeed = 1.0;
+      controls.target.set(0, 1, 0);
+      controls.minDistance = 3;
+      controls.maxDistance = 50;
+      controls.update();
+
+      const rtOpts = {
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        format: THREE.RGBAFormat,
+      };
+      let leftRT = new THREE.WebGLRenderTarget(
+        window.innerWidth,
+        window.innerHeight,
+        rtOpts,
+      );
+      let rightRT = new THREE.WebGLRenderTarget(
+        window.innerWidth,
+        window.innerHeight,
+        rtOpts,
+      );
+
+      /* ══════════════════════════════════════
+       Unified Anaglyph + Cross-Eye Shader
+       ══════════════════════════════════════ */
+      const compMat = new THREE.ShaderMaterial({
+        uniforms: {
+          tLeft: { value: null },
+          tRight: { value: null },
+          uLMat: {
+            value: new THREE.Matrix3().fromArray(
+              anaglyphModes["rc-dubois"].lMat,
+            ),
+          },
+          uRMat: {
+            value: new THREE.Matrix3().fromArray(
+              anaglyphModes["rc-dubois"].rMat,
+            ),
+          },
+          uMode: { value: 0.0 }, // 0=anaglyph, 1=cross-eye
+        },
+        vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }`,
+        fragmentShader: `
+            uniform sampler2D tLeft;
+            uniform sampler2D tRight;
+            uniform mat3 uLMat;
+            uniform mat3 uRMat;
+            uniform float uMode;
+            varying vec2 vUv;
+            void main(){
+                if(uMode > 0.5){
+                    float side = step(0.5, vUv.x);
+                    vec2 uv = vec2(vUv.x * 2.0 - side, vUv.y);
+                    gl_FragColor = mix(texture2D(tRight, uv), texture2D(tLeft, uv), side);
+                } else {
+                    vec3 L = texture2D(tLeft, vUv).rgb;
+                    vec3 R = texture2D(tRight, vUv).rgb;
+                    vec3 c = uLMat * L + uRMat * R;
+                    gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+                }
+            }`,
+        depthTest: false,
+        depthWrite: false,
+      });
+      const compScene = new THREE.Scene();
+      const compCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      compScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), compMat));
+
+      scene.add(new THREE.AmbientLight(0x404060, 1.2));
+      const dirLight = new THREE.DirectionalLight(0xffeedd, 1.8);
+      dirLight.position.set(6, 12, 8);
+      scene.add(dirLight);
+      const pl1 = new THREE.PointLight(0xff5533, 4, 28);
+      pl1.position.set(-6, 5, 2);
+      scene.add(pl1);
+      const pl2 = new THREE.PointLight(0x3388ff, 4, 28);
+      pl2.position.set(6, 3, -4);
+      scene.add(pl2);
+      const pl3 = new THREE.PointLight(0x33ff88, 2, 20);
+      pl3.position.set(0, -3, 8);
+      scene.add(pl3);
+
+      const tk = new THREE.Mesh(
+        new THREE.TorusKnotGeometry(2.2, 0.65, 200, 32),
+        new THREE.MeshStandardMaterial({
+          color: 0xeaeaea,
+          metalness: 0.35,
+          roughness: 0.35,
+        }),
+      );
+      tk.position.y = 1;
+      scene.add(tk);
+
+      const shapes = [];
+      const sData = [
+        {
+          g: new THREE.IcosahedronGeometry(0.55, 0),
+          p: [-4.5, 2.5, -2],
+          c: 0xff4444,
+          s: 0.8,
+        },
+        {
+          g: new THREE.OctahedronGeometry(0.5, 0),
+          p: [4.5, 1.5, 1],
+          c: 0x44ff88,
+          s: 1.2,
+        },
+        {
+          g: new THREE.TetrahedronGeometry(0.65, 0),
+          p: [-3.5, -0.5, 3],
+          c: 0x4488ff,
+          s: 0.6,
+        },
+        {
+          g: new THREE.DodecahedronGeometry(0.4, 0),
+          p: [3.5, 3.5, -3],
+          c: 0xffaa22,
+          s: 1.0,
+        },
+        {
+          g: new THREE.BoxGeometry(0.75, 0.75, 0.75),
+          p: [-5.5, 0.5, -4],
+          c: 0xff44aa,
+          s: 0.9,
+        },
+        {
+          g: new THREE.SphereGeometry(0.45, 20, 20),
+          p: [5.5, -0.5, -2],
+          c: 0x44ffdd,
+          s: 0.7,
+        },
+        {
+          g: new THREE.ConeGeometry(0.35, 0.75, 6),
+          p: [0, 4.5, 2.5],
+          c: 0xffdd44,
+          s: 1.1,
+        },
+        {
+          g: new THREE.TorusGeometry(0.4, 0.14, 12, 24),
+          p: [-2, 3.2, 4],
+          c: 0xaa44ff,
+          s: 0.55,
+        },
+        {
+          g: new THREE.IcosahedronGeometry(0.28, 1),
+          p: [1.5, 1.5, 7],
+          c: 0xff6644,
+          s: 1.4,
+        },
+        {
+          g: new THREE.BoxGeometry(0.35, 0.35, 0.35),
+          p: [-1.2, 0.8, 8],
+          c: 0x44ff66,
+          s: 1.2,
+        },
+        {
+          g: new THREE.OctahedronGeometry(0.22, 0),
+          p: [0.3, 2.2, 7.5],
+          c: 0xffaa88,
+          s: 1.6,
+        },
+        {
+          g: new THREE.DodecahedronGeometry(0.8, 0),
+          p: [8, 2, -12],
+          c: 0x667788,
+          s: 0.4,
+        },
+        {
+          g: new THREE.IcosahedronGeometry(0.7, 0),
+          p: [-9, 1, -14],
+          c: 0x556677,
+          s: 0.35,
+        },
+      ];
+      sData.forEach((d) => {
+        const m = new THREE.Mesh(
+          d.g,
+          new THREE.MeshStandardMaterial({
+            color: d.c,
+            metalness: 0.45,
+            roughness: 0.3,
+            emissive: d.c,
+            emissiveIntensity: 0.12,
+          }),
+        );
+        m.position.set(...d.p);
+        m.userData = { speed: d.s, baseY: d.p[1] };
+        scene.add(m);
+        shapes.push(m);
+      });
+
+      const ringGroup = [];
+      for (let i = 0; i < 3; i++) {
+        const r = new THREE.Mesh(
+          new THREE.TorusGeometry(3.5 + i * 1.6, 0.015, 8, 80),
+          new THREE.MeshBasicMaterial({
+            color: 0x2a3344,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.4,
+          }),
+        );
+        r.position.y = 1;
+        r.rotation.x = Math.PI / 2 + i * 0.35;
+        r.rotation.z = i * 0.55;
+        scene.add(r);
+        ringGroup.push(r);
+      }
+
+      const grid = new THREE.GridHelper(40, 40, 0x1a1a30, 0x10101e);
+      grid.position.y = -2.5;
+      scene.add(grid);
+
+      const pCount = 2500,
+        pGeo = new THREE.BufferGeometry(),
+        pPos = new Float32Array(pCount * 3),
+        pSiz = new Float32Array(pCount);
+      for (let i = 0; i < pCount; i++) {
+        pPos[i * 3] = (Math.random() - 0.5) * 70;
+        pPos[i * 3 + 1] = (Math.random() - 0.5) * 45;
+        pPos[i * 3 + 2] = (Math.random() - 0.5) * 70;
+        pSiz[i] = Math.random() * 2.5 + 0.6;
+      }
+      pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
+      pGeo.setAttribute("aSize", new THREE.BufferAttribute(pSiz, 1));
+      const pMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: new THREE.Color(0x556688) },
+          uTime: { value: 0 },
+        },
+        vertexShader: `attribute float aSize; uniform float uTime; varying float vAlpha; void main(){ vec3 pos=position; pos.y+=sin(uTime*.15+position.x*.3)*.3; vec4 mv=modelViewMatrix*vec4(pos,1.0); gl_PointSize=aSize*(220.0/-mv.z); gl_Position=projectionMatrix*mv; vAlpha=smoothstep(50.0,5.0,-mv.z); }`,
+        fragmentShader: `uniform vec3 uColor; varying float vAlpha; void main(){ float d=length(gl_PointCoord-vec2(.5)); if(d>.5)discard; float a=smoothstep(.5,.15,d)*vAlpha*.6; gl_FragColor=vec4(uColor,a); }`,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const pts = new THREE.Points(pGeo, pMat);
+      scene.add(pts);
+
+      const clock = new THREE.Clock();
+      const _pos = new THREE.Vector3(),
+        _quat = new THREE.Quaternion(),
+        _right = new THREE.Vector3();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = clock.getDelta(),
+          t = clock.getElapsedTime();
+        controls.update();
+        tk.rotation.x = t * 0.28;
+        tk.rotation.y = t * 0.42;
+        shapes.forEach((s, i) => {
+          s.rotation.x += dt * s.userData.speed;
+          s.rotation.y += dt * s.userData.speed * 0.7;
+          s.position.y =
+            s.userData.baseY + Math.sin(t * s.userData.speed + i * 1.1) * 0.45;
+        });
+        ringGroup.forEach((r, i) => {
+          r.rotation.x += dt * 0.12 * (i + 1);
+          r.rotation.z += dt * 0.08 * (i + 1);
+        });
+        pMat.uniforms.uTime.value = t;
+        pts.rotation.y += dt * 0.015;
+        pl1.position.x = Math.sin(t * 0.4) * 7;
+        pl1.position.z = Math.cos(t * 0.4) * 7;
+        pl2.position.x = Math.cos(t * 0.25) * 6;
+        pl2.position.z = Math.sin(t * 0.25) * 6;
+
+        _pos.copy(camera.position);
+        _quat.copy(camera.quaternion);
+        _right.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+        camera.position.addScaledVector(_right, -cfg.eyeSep * 0.5);
+        camera.lookAt(controls.target);
+        camera.updateMatrixWorld();
+        renderer.setRenderTarget(leftRT);
+        renderer.render(scene, camera);
+        camera.position.addScaledVector(_right, cfg.eyeSep);
+        camera.lookAt(controls.target);
+        camera.updateMatrixWorld();
+        renderer.setRenderTarget(rightRT);
+        renderer.render(scene, camera);
+        camera.position.copy(_pos);
+        camera.quaternion.copy(_quat);
+        camera.updateMatrixWorld();
+
+        compMat.uniforms.tLeft.value = leftRT.texture;
+        compMat.uniforms.tRight.value = rightRT.texture;
+        renderer.setRenderTarget(null);
+        renderer.render(compScene, compCamera);
+      }
+      animate();
+
+      window.addEventListener("resize", () => {
+        const w = window.innerWidth,
+          h = window.innerHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+        leftRT.setSize(w, h);
+        rightRT.setSize(w, h);
+      });
+
+      /* ══════════════════════════════════════
+       3D UI Controls
+       ══════════════════════════════════════ */
+      const panel = document.getElementById("panel");
+      let collapsed = false;
+      document.getElementById("ptoggle").addEventListener("click", () => {
+        collapsed = !collapsed;
+        panel.classList.toggle("collapsed", collapsed);
+        document.querySelector("#ptoggle i").className = collapsed
+          ? "fas fa-chevron-right"
+          : "fas fa-chevron-left";
+      });
+      document.getElementById("sSep").addEventListener("input", (e) => {
+        cfg.eyeSep = parseFloat(e.target.value);
+        document.getElementById("vSep").textContent = cfg.eyeSep.toFixed(2);
+      });
+      document.getElementById("sFov").addEventListener("input", (e) => {
+        cfg.fov = parseInt(e.target.value);
+        document.getElementById("vFov").textContent = cfg.fov;
+        camera.fov = cfg.fov;
+        camera.updateProjectionMatrix();
+      });
+
+      const infobarMode = document.getElementById("infobarMode");
+      function apply3dMode(modeKey) {
+        cfg.mode = modeKey;
+        const mode = anaglyphModes[modeKey];
+        const isCrossEye = mode.isCrossEye;
+        compMat.uniforms.uMode.value = isCrossEye ? 1.0 : 0.0;
+        canvas3d.classList.toggle("cross-eye", isCrossEye);
+
+        if (isCrossEye) {
+          infobarMode.innerHTML = mode.glassesDesc;
+        } else {
+          compMat.uniforms.uLMat.value.fromArray(mode.lMat);
+          compMat.uniforms.uRMat.value.fromArray(mode.rMat);
+          infobarMode.innerHTML = mode.glassesDesc;
+        }
+      }
+      document
+        .getElementById("selMode")
+        .addEventListener("change", (e) => apply3dMode(e.target.value));
+      apply3dMode(cfg.mode); // Init
+
+      function bindToggle(id, key, cb) {
+        const el = document.getElementById(id);
+        el.addEventListener("click", () => {
+          cfg[key] = !cfg[key];
+          el.classList.toggle("on", cfg[key]);
+          if (cb) cb(cfg[key]);
+        });
+      }
+      bindToggle("tRotate", "autoRotate", (v) => (controls.autoRotate = v));
+      bindToggle("tGrid", "grid", (v) => (grid.visible = v));
+      bindToggle("tParticles", "particles", (v) => (pts.visible = v));
+      document.getElementById("bReset").addEventListener("click", () => {
+        camera.position.set(0, 4, 14);
+        controls.target.set(0, 1, 0);
+        camera.fov = 65;
+        camera.updateProjectionMatrix();
+        document.getElementById("sFov").value = 65;
+        document.getElementById("vFov").textContent = "65";
+        cfg.fov = 65;
+        controls.update();
+      });
+
+      /* ══════════════════════════════════════
+       2D Depth-Map Anaglyph Engine
+       ══════════════════════════════════════ */
+      const modal = document.getElementById("modal");
+      const c2d = document.getElementById("c2d");
+      const ctx2d = c2d.getContext("2d", { willReadFrequently: true });
+      const depthBadge = document.getElementById("depthBadge");
+
+      let srcPixels = null,
+        depthPixels = null;
+      let srcW = 0,
+        srcH = 0;
+      let offset2d = 12,
+        convergence2d = 0.3,
+        previewDepth = false,
+        mode2d = "rc-dubois";
+
+      const recOff = document.getElementById("recOff");
+      const recConv = document.getElementById("recConv");
+
+      function update2dRecommendations() {
+        const mode = anaglyphModes[mode2d];
+        if (mode.isCrossEye) {
+          recOff.textContent = "(Cross-Eye: 4-8px)";
+          recConv.textContent = "(Cross-Eye: 0.20-0.35)";
+        } else {
+          recOff.textContent = "(Glasses: 10-20px)";
+          recConv.textContent = "(Glasses: 0.25-0.40)";
+        }
+      }
+      update2dRecommendations();
+
+      document.getElementById("b2d").addEventListener("click", () => {
+        modal.classList.add("show");
+        if (!srcPixels) drawProcedural();
+      });
+      document
+        .getElementById("mclose")
+        .addEventListener("click", () => modal.classList.remove("show"));
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) modal.classList.remove("show");
+      });
+
+      document.getElementById("sOff").addEventListener("input", (e) => {
+        offset2d = parseInt(e.target.value);
+        document.getElementById("vOff").textContent = offset2d + "px";
+        if (srcPixels) apply2D();
+      });
+      document.getElementById("sConv").addEventListener("input", (e) => {
+        convergence2d = parseFloat(e.target.value);
+        document.getElementById("vConv").textContent = convergence2d.toFixed(2);
+        if (srcPixels) apply2D();
+      });
+
+      document.getElementById("sel2dMode").addEventListener("change", (e) => {
+        mode2d = e.target.value;
+        update2dRecommendations();
+        if (srcPixels) apply2D();
+      });
+
+      document.getElementById("tDepth").addEventListener("click", function () {
+        previewDepth = !previewDepth;
+        this.classList.toggle("on", previewDepth);
+        depthBadge.classList.toggle("show", previewDepth);
+        if (srcPixels) apply2D();
+      });
+
+      document
+        .getElementById("bUpload")
+        .addEventListener("click", () =>
+          document.getElementById("fSourceInput").click(),
+        );
+      document
+        .getElementById("bUploadDepth")
+        .addEventListener("click", () =>
+          document.getElementById("fDepthInput").click(),
+        );
+      document
+        .getElementById("fSourceInput")
+        .addEventListener("change", (e) => {
+          const f = e.target.files[0];
+          if (!f) return;
+          const r = new FileReader();
+          r.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+              loadSourceFromImage(img);
+              showToast("Image loaded");
+            };
+            img.src = ev.target.result;
+          };
+          r.readAsDataURL(f);
+        });
+      document.getElementById("fDepthInput").addEventListener("change", (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            loadDepthMap(img);
+            showToast("Custom depth map applied");
+          };
+          img.src = ev.target.result;
+        };
+        r.readAsDataURL(f);
+      });
+
+      document.getElementById("bDownload").addEventListener("click", () => {
+        if (!srcPixels) {
+          showToast("No image yet");
+          return;
+        }
+        apply2D();
+        try {
+          c2d.toBlob(function (blob) {
+            if (!blob) {
+              openInNewTab();
+              return;
+            }
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.style.display = "none";
+            a.href = url;
+            a.download = "anaglyph-depth-3d.png";
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => {
+              document.body.removeChild(a);
+              URL.revokeObjectURL(url);
+            }, 200);
+            showToast("Downloading...");
+          }, "image/png");
+        } catch (e) {
+          openInNewTab();
+        }
+      });
+      function openInNewTab() {
+        try {
+          const d = c2d.toDataURL("image/png");
+          const w = window.open("");
+          if (w) {
+            w.document.write(
+              '<html><head><title>Anaglyph</title></head><body style="margin:0;background:#111;display:flex;align-items:center;justify-content:center;min-height:100vh;"><img src="' +
+                d +
+                '" style="max-width:100%;max-height:100vh;"/></body></html>',
+            );
+            w.document.close();
+          }
+        } catch (e) {
+          showToast("Download failed");
+        }
+      }
+
+      function loadSourceFromImage(img) {
+        const maxDim = 1200;
+        let w = img.naturalWidth || img.width,
+          h = img.naturalHeight || img.height;
+        if (w > maxDim || h > maxDim) {
+          const s = maxDim / Math.max(w, h);
+          w = Math.round(w * s);
+          h = Math.round(h * s);
+        }
+        const tmp = document.createElement("canvas");
+        tmp.width = w;
+        tmp.height = h;
+        const tctx = tmp.getContext("2d");
+        tctx.drawImage(img, 0, 0, w, h);
+        srcPixels = tctx.getImageData(0, 0, w, h).data;
+        srcW = w;
+        srcH = h;
+        generateAutoDepthMap();
+        apply2D();
+      }
+      function loadDepthMap(img) {
+        if (!srcPixels) {
+          showToast("Upload a source image first");
+          return;
+        }
+        const tmp = document.createElement("canvas");
+        tmp.width = srcW;
+        tmp.height = srcH;
+        const tctx = tmp.getContext("2d");
+        tctx.drawImage(img, 0, 0, srcW, srcH);
+        depthPixels = tctx.getImageData(0, 0, srcW, srcH).data;
+        apply2D();
+      }
+      function generateAutoDepthMap() {
+        const w = srcW,
+          h = srcH;
+        depthPixels = new Uint8ClampedArray(w * h * 4);
+        const cx = w / 2,
+          cy = h / 2,
+          maxR = Math.sqrt(cx * cx + cy * cy);
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const i = (y * w + x) * 4;
+            const dx = x - cx,
+              dy = y - cy;
+            const r = Math.sqrt(dx * dx + dy * dy) / maxR;
+            const lum =
+              (srcPixels[i] * 0.299 +
+                srcPixels[i + 1] * 0.587 +
+                srcPixels[i + 2] * 0.114) /
+              255;
+            const d = Math.min(1, r * 0.15 + lum * 0.85);
+            const val = Math.round(d * 255);
+            depthPixels[i] = val;
+            depthPixels[i + 1] = val;
+            depthPixels[i + 2] = val;
+            depthPixels[i + 3] = 255;
+          }
+        }
+      }
+
+      function drawProcedural() {
+        const W = 800,
+          H = 500;
+        c2d.width = W;
+        c2d.height = H;
+        const bg = ctx2d.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, "#0c0c1e");
+        bg.addColorStop(1, "#1e0c2a");
+        ctx2d.fillStyle = bg;
+        ctx2d.fillRect(0, 0, W, H);
+        for (let i = 0; i < 120; i++) {
+          ctx2d.beginPath();
+          ctx2d.arc(
+            Math.random() * W,
+            Math.random() * 300,
+            Math.random() * 1.5 + 0.3,
+            0,
+            Math.PI * 2,
+          );
+          ctx2d.fillStyle = `rgba(200,210,255,${Math.random() * 0.5 + 0.2})`;
+          ctx2d.fill();
+        }
+        ctx2d.beginPath();
+        ctx2d.moveTo(0, 400);
+        for (let x = 0; x <= W; x += 15)
+          ctx2d.lineTo(
+            x,
+            340 - Math.sin(x * 0.012) * 65 - Math.sin(x * 0.028) * 30,
+          );
+        ctx2d.lineTo(W, H);
+        ctx2d.lineTo(0, H);
+        ctx2d.closePath();
+        const mg = ctx2d.createLinearGradient(0, 260, 0, H);
+        mg.addColorStop(0, "#2a3a4e");
+        mg.addColorStop(1, "#0a1420");
+        ctx2d.fillStyle = mg;
+        ctx2d.fill();
+        const sg = ctx2d.createRadialGradient(400, 240, 8, 400, 240, 85);
+        sg.addColorStop(0, "#ffffff");
+        sg.addColorStop(0.45, "#aaaaaa");
+        sg.addColorStop(1, "#222222");
+        ctx2d.beginPath();
+        ctx2d.arc(400, 240, 85, 0, Math.PI * 2);
+        ctx2d.fillStyle = sg;
+        ctx2d.fill();
+        ctx2d.fillStyle = "#cc4444";
+        ctx2d.fillRect(90, 350, 65, 65);
+        ctx2d.fillStyle = "#44cc88";
+        ctx2d.beginPath();
+        ctx2d.arc(660, 380, 42, 0, Math.PI * 2);
+        ctx2d.fill();
+        ctx2d.fillStyle = "#4488cc";
+        ctx2d.beginPath();
+        ctx2d.moveTo(340, 430);
+        ctx2d.lineTo(370, 365);
+        ctx2d.lineTo(400, 430);
+        ctx2d.closePath();
+        ctx2d.fill();
+        ctx2d.fillStyle = "#cc88dd";
+        ctx2d.beginPath();
+        ctx2d.arc(180, 300, 25, 0, Math.PI * 2);
+        ctx2d.fill();
+        ctx2d.fillStyle = "#88ddaa";
+        ctx2d.beginPath();
+        ctx2d.arc(600, 260, 30, 0, Math.PI * 2);
+        ctx2d.fill();
+        ctx2d.font = "bold 40px Space Grotesk, sans-serif";
+        ctx2d.fillStyle = "#ffffff";
+        ctx2d.textAlign = "center";
+        ctx2d.fillText("ANAGLYPH 3D", 400, 140);
+        ctx2d.font = "16px Space Grotesk, sans-serif";
+        ctx2d.fillStyle = "#888899";
+        ctx2d.fillText(
+          "Dubois algorithm — dramatically less ghosting",
+          400,
+          170,
+        );
+        srcPixels = ctx2d.getImageData(0, 0, W, H).data;
+        srcW = W;
+        srcH = H;
+        generateAutoDepthMap();
+        apply2D();
+      }
+
+      /* ══════════════════════════════════════
+       Core 2D Rendering Engine
+       Unified Matrix Math for all Anaglyph
+       ══════════════════════════════════════ */
+      function apply2D() {
+        if (!srcPixels || !depthPixels) return;
+
+        const w = srcW,
+          h = srcH;
+        const mode = anaglyphModes[mode2d];
+        const isCrossEye = mode.isCrossEye;
+        const outW = isCrossEye ? w * 2 : w;
+        c2d.width = outW;
+        c2d.height = h;
+
+        const src = srcPixels,
+          depth = depthPixels;
+        const dst = ctx2d.createImageData(outW, h);
+        const out = dst.data;
+        const maxOff = offset2d,
+          conv = convergence2d;
+
+        // Preview depth map mode
+        if (previewDepth) {
+          if (isCrossEye) {
+            for (let y = 0; y < h; y++) {
+              for (let x = 0; x < outW; x++) {
+                const i = (y * outW + x) * 4;
+                const localX = x < w ? x : x - w;
+                const si = (y * w + localX) * 4;
+                out[i] = depth[si];
+                out[i + 1] = depth[si + 1];
+                out[i + 2] = depth[si + 2];
+                out[i + 3] = 255;
+              }
+            }
+            for (let y = 0; y < h; y++) {
+              const gi = (y * outW + w) * 4;
+              out[gi] = Math.min(255, out[gi] + 80);
+              out[gi + 1] = Math.min(255, out[gi + 1] + 80);
+              out[gi + 2] = Math.min(255, out[gi + 2] + 80);
+            }
+          } else {
+            for (let i = 0; i < depth.length; i += 4) {
+              out[i] = depth[i];
+              out[i + 1] = depth[i + 1];
+              out[i + 2] = depth[i + 2];
+              out[i + 3] = 255;
+            }
+          }
+          ctx2d.putImageData(dst, 0, 0);
+          return;
+        }
+
+        // Cross-Eye Mode
+        if (isCrossEye) {
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < outW; x++) {
+              const i = (y * outW + x) * 4;
+              const isLeftHalf = x < w;
+              const localX = isLeftHalf ? x : x - w;
+              const depthI = (y * w + localX) * 4;
+              const d = depth[depthI] / 255;
+              const dx = Math.round((d - conv) * maxOff);
+              let srcX = isLeftHalf ? localX + dx : localX - dx;
+              srcX = Math.min(w - 1, Math.max(0, srcX));
+              const srcI = (y * w + srcX) * 4;
+              out[i] = src[srcI];
+              out[i + 1] = src[srcI + 1];
+              out[i + 2] = src[srcI + 2];
+              out[i + 3] = 255;
+            }
+          }
+          for (let y = 0; y < h; y++) {
+            const gi = (y * outW + w) * 4;
+            out[gi] = Math.min(255, out[gi] + 60);
+            out[gi + 1] = Math.min(255, out[gi + 1] + 60);
+            out[gi + 2] = Math.min(255, out[gi + 2] + 60);
+            out[gi + 3] = 255;
+          }
+        }
+        // Anaglyph Mode — Unified Matrix Compositing
+        else {
+          const lM = mode.lMat;
+          const rM = mode.rMat;
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              const i = (y * w + x) * 4;
+              const d = depth[i] / 255;
+              const dx = Math.round((d - conv) * maxOff);
+
+              const lx = Math.min(w - 1, Math.max(0, x - dx));
+              const rx = Math.min(w - 1, Math.max(0, x + dx));
+              const li = (y * w + lx) * 4;
+              const ri = (y * w + rx) * 4;
+
+              const lR = src[li],
+                lG = src[li + 1],
+                lB = src[li + 2];
+              const rR = src[ri],
+                rG = src[ri + 1],
+                rB = src[ri + 2];
+
+              // Matrix multiplication with clamping (Dubois can yield negative values)
+              const oR =
+                lM[0] * lR +
+                lM[3] * lG +
+                lM[6] * lB +
+                rM[0] * rR +
+                rM[3] * rG +
+                rM[6] * rB;
+              const oG =
+                lM[1] * lR +
+                lM[4] * lG +
+                lM[7] * lB +
+                rM[1] * rR +
+                rM[4] * rG +
+                rM[7] * rB;
+              const oB =
+                lM[2] * lR +
+                lM[5] * lG +
+                lM[8] * lB +
+                rM[2] * rR +
+                rM[5] * rG +
+                rM[8] * rB;
+
+              out[i] = Math.max(0, Math.min(255, oR));
+              out[i + 1] = Math.max(0, Math.min(255, oG));
+              out[i + 2] = Math.max(0, Math.min(255, oB));
+              out[i + 3] = 255;
+            }
+          }
+        }
+        ctx2d.putImageData(dst, 0, 0);
+      }
+    </script>
+  </body>
+</html>
