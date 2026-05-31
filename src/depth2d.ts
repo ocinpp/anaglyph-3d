@@ -8,6 +8,7 @@ import { computeStereo } from "./stereoPixels.ts";
 
 export interface Depth2DAPI {
   reset(): void;
+  open(): void;
 }
 
 type DownloadFormat = "png" | "jpeg" | "webp";
@@ -75,7 +76,6 @@ export function initDepth2D(initial?: Partial<PersistedState>): Depth2DAPI {
     if (lastFocused) lastFocused.focus();
   }
 
-  document.getElementById("b2d")!.addEventListener("click", openModal);
   document.getElementById("mclose")!.addEventListener("click", closeModal);
   modal.addEventListener("pointerup", (e) => {
     if (e.target === modal) closeModal();
@@ -453,5 +453,5 @@ export function initDepth2D(initial?: Partial<PersistedState>): Depth2DAPI {
     if (srcPixels) apply2D();
   }
 
-  return { reset };
+  return { reset, open: openModal };
 }

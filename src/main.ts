@@ -1,8 +1,7 @@
 import "./style.css";
 import { cfg, defaultCfg } from "./config.ts";
 import { anaglyphModes, type AnaglyphModeKey } from "./anaglyphModes.ts";
-import { initScene } from "./scene.ts";
-import { initDepth2D } from "./depth2d.ts";
+import type { Depth2DAPI } from "./depth2d.ts";
 import {
   clearPersisted,
   getShareUrl,
@@ -24,6 +23,7 @@ if (initial.particles !== undefined) cfg.particles = initial.particles;
 if (initial.renderScale !== undefined) cfg.renderScale = initial.renderScale;
 
 const canvas3d = document.getElementById("c3d") as HTMLCanvasElement;
+const { initScene } = await import("./scene.ts");
 const api = initScene(canvas3d);
 
 /* ══════════════════════════════════════
@@ -129,7 +129,14 @@ document.getElementById("bReset")!.addEventListener("click", () => {
   notifyChange({ fov: cfg.fov });
 });
 
-const depth2dApi = initDepth2D(initial);
+let depth2dApi: Depth2DAPI | null = null;
+document.getElementById("b2d")!.addEventListener("click", async () => {
+  if (!depth2dApi) {
+    const { initDepth2D } = await import("./depth2d.ts");
+    depth2dApi = initDepth2D(initial);
+  }
+  depth2dApi.open();
+});
 
 document.getElementById("bShare")!.addEventListener("click", () => {
   const url = getShareUrl();
@@ -167,7 +174,7 @@ document.getElementById("bResetAll")!.addEventListener("click", () => {
   syncToggleUI("tParticles", cfg.particles);
   apply3dMode(cfg.mode);
   api.resetView();
-  depth2dApi.reset();
+  depth2dApi?.reset();
   clearPersisted();
   showToast("All settings reset");
 });
