@@ -34,11 +34,34 @@
           max="1.2"
           step="0.02"
           value="0.32"
+          aria-label="Eye separation"
         />
       </div>
       <div class="cg">
         <div class="cl">Field of View <span class="cv" id="vFov">65</span></div>
-        <input type="range" id="sFov" min="30" max="110" step="1" value="65" />
+        <input
+          type="range"
+          id="sFov"
+          min="30"
+          max="110"
+          step="1"
+          value="65"
+          aria-label="Field of view"
+        />
+      </div>
+      <div class="cg">
+        <div class="cl">
+          Render Scale <span class="cv" id="vRenderScale">1.0</span>
+        </div>
+        <input
+          type="range"
+          id="sRenderScale"
+          min="0.5"
+          max="2"
+          step="0.1"
+          value="1"
+          aria-label="Render scale"
+        />
       </div>
       <div class="cg">
         <div class="cl">View Mode & Algorithm</div>
@@ -54,16 +77,37 @@
       </div>
       <div class="divider"></div>
       <div class="trow">
-        <span>Auto Rotate</span>
-        <div class="tog on" id="tRotate"></div>
+        <span id="lblRotate">Auto Rotate</span>
+        <div
+          class="tog on"
+          id="tRotate"
+          role="switch"
+          tabindex="0"
+          aria-checked="true"
+          aria-labelledby="lblRotate"
+        ></div>
       </div>
       <div class="trow">
-        <span>Depth Grid</span>
-        <div class="tog on" id="tGrid"></div>
+        <span id="lblGrid">Depth Grid</span>
+        <div
+          class="tog on"
+          id="tGrid"
+          role="switch"
+          tabindex="0"
+          aria-checked="true"
+          aria-labelledby="lblGrid"
+        ></div>
       </div>
       <div class="trow">
-        <span>Particles</span>
-        <div class="tog on" id="tParticles"></div>
+        <span id="lblParticles">Particles</span>
+        <div
+          class="tog on"
+          id="tParticles"
+          role="switch"
+          tabindex="0"
+          aria-checked="true"
+          aria-labelledby="lblParticles"
+        ></div>
       </div>
       <div class="divider"></div>
       <button class="btn" id="b2d" style="margin-bottom: 7px">
@@ -83,10 +127,17 @@
       >
     </div>
 
-    <div class="modal-bg" id="modal">
+    <div
+      class="modal-bg"
+      id="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modalTitle"
+      aria-hidden="true"
+    >
       <div class="modal">
         <div class="mhead">
-          <div class="mtitle">2D Depth-Map Anaglyph</div>
+          <div class="mtitle" id="modalTitle">2D Depth-Map Anaglyph</div>
           <button class="mclose" id="mclose" aria-label="Close">
             <i class="fas fa-times"></i>
           </button>
@@ -118,7 +169,15 @@
             </div>
             <span class="cv" id="vOff">12px</span>
           </div>
-          <input type="range" id="sOff" min="0" max="60" step="1" value="12" />
+          <input
+            type="range"
+            id="sOff"
+            min="0"
+            max="60"
+            step="1"
+            value="12"
+            aria-label="Parallax strength"
+          />
         </div>
         <div class="cg">
           <div class="cl">
@@ -135,11 +194,19 @@
             max="1"
             step="0.01"
             value="0.30"
+            aria-label="Convergence"
           />
         </div>
         <div class="trow">
-          <span>Preview Depth Map</span>
-          <div class="tog" id="tDepth"></div>
+          <span id="lblDepth">Preview Depth Map</span>
+          <div
+            class="tog"
+            id="tDepth"
+            role="switch"
+            tabindex="0"
+            aria-checked="false"
+            aria-labelledby="lblDepth"
+          ></div>
         </div>
         <div class="btnrow">
           <button class="btn" id="bUpload">

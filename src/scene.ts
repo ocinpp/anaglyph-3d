@@ -11,6 +11,7 @@ export interface SceneAPI {
   setGridVisible(v: boolean): void;
   setParticlesVisible(v: boolean): void;
   setFov(v: number): void;
+  setRenderScale(v: number): void;
   resetView(): void;
 }
 
@@ -50,17 +51,15 @@ export function initScene(canvas: HTMLCanvasElement): SceneAPI {
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
     format: THREE.RGBAFormat,
+    type: cfg.useHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
   };
-  const leftRT = new THREE.WebGLRenderTarget(
-    window.innerWidth,
-    window.innerHeight,
-    rtOpts,
-  );
-  const rightRT = new THREE.WebGLRenderTarget(
-    window.innerWidth,
-    window.innerHeight,
-    rtOpts,
-  );
+  const rtSize = (): [number, number] => [
+    Math.max(1, Math.round(window.innerWidth * cfg.renderScale)),
+    Math.max(1, Math.round(window.innerHeight * cfg.renderScale)),
+  ];
+  let [rtW, rtH] = rtSize();
+  const leftRT = new THREE.WebGLRenderTarget(rtW, rtH, rtOpts);
+  const rightRT = new THREE.WebGLRenderTarget(rtW, rtH, rtOpts);
 
   /* Unified Anaglyph + Cross-Eye Shader */
   const compMat = new THREE.ShaderMaterial({
@@ -223,8 +222,12 @@ export function initScene(canvas: HTMLCanvasElement): SceneAPI {
   const _quat = new THREE.Quaternion();
   const _right = new THREE.Vector3();
 
+  let rafHandle = 0;
+  let isContextLost = false;
+
   function animate(): void {
-    requestAnimationFrame(animate);
+    if (isContextLost) return;
+    rafHandle = requestAnimationFrame(animate);
     const dt = clock.getDelta();
     const t = clock.getElapsedTime();
     controls.update();
@@ -277,8 +280,24 @@ export function initScene(canvas: HTMLCanvasElement): SceneAPI {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
-    leftRT.setSize(w, h);
-    rightRT.setSize(w, h);
+    [rtW, rtH] = rtSize();
+    leftRT.setSize(rtW, rtH);
+    rightRT.setSize(rtW, rtH);
+  });
+
+  canvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    isContextLost = true;
+    cancelAnimationFrame(rafHandle);
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    leftRT.dispose();
+    rightRT.dispose();
+    [rtW, rtH] = rtSize();
+    leftRT.setSize(rtW, rtH);
+    rightRT.setSize(rtW, rtH);
+    isContextLost = false;
+    animate();
   });
 
   function setMode(key: AnaglyphModeKey): void {
@@ -313,6 +332,12 @@ export function initScene(canvas: HTMLCanvasElement): SceneAPI {
     setFov: (v) => {
       camera.fov = v;
       camera.updateProjectionMatrix();
+    },
+    setRenderScale: (v) => {
+      cfg.renderScale = v;
+      [rtW, rtH] = rtSize();
+      leftRT.setSize(rtW, rtH);
+      rightRT.setSize(rtW, rtH);
     },
     resetView: () => {
       camera.position.set(0, 4, 14);

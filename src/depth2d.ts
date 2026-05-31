@@ -5,6 +5,8 @@ import { throttleRaf } from "./utils.ts";
 export function initDepth2D(): void {
   const modal = document.getElementById("modal") as HTMLDivElement;
   const c2d = document.getElementById("c2d") as HTMLCanvasElement;
+  // willReadFrequently forces a software-backed canvas; kept because apply2D
+  // reads the full pixel buffer on every parameter change.
   const ctx2d = c2d.getContext("2d", {
     willReadFrequently: true,
   }) as CanvasRenderingContext2D;
@@ -34,15 +36,57 @@ export function initDepth2D(): void {
   }
   update2dRecommendations();
 
-  document.getElementById("b2d")!.addEventListener("click", () => {
+  let lastFocused: HTMLElement | null = null;
+
+  function focusables(): HTMLElement[] {
+    return Array.from(
+      modal.querySelectorAll<HTMLElement>(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((el) => !el.hasAttribute("disabled"));
+  }
+
+  function openModal(): void {
+    lastFocused = document.activeElement as HTMLElement | null;
     modal.classList.add("show");
+    modal.setAttribute("aria-hidden", "false");
     if (!srcPixels) drawProcedural();
-  });
-  document
-    .getElementById("mclose")!
-    .addEventListener("click", () => modal.classList.remove("show"));
+    const first = focusables()[0];
+    if (first) first.focus();
+  }
+
+  function closeModal(): void {
+    modal.classList.remove("show");
+    modal.setAttribute("aria-hidden", "true");
+    if (lastFocused) lastFocused.focus();
+  }
+
+  document.getElementById("b2d")!.addEventListener("click", openModal);
+  document.getElementById("mclose")!.addEventListener("click", closeModal);
   modal.addEventListener("pointerup", (e) => {
-    if (e.target === modal) modal.classList.remove("show");
+    if (e.target === modal) closeModal();
+  });
+  modal.addEventListener("keydown", (e) => {
+    if (!modal.classList.contains("show")) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeModal();
+      return;
+    }
+    if (e.key === "Tab") {
+      const items = focusables();
+      if (items.length === 0) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      const active = document.activeElement as HTMLElement | null;
+      if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
   });
 
   const apply2DThrottled = throttleRaf(() => {
@@ -70,11 +114,19 @@ export function initDepth2D(): void {
   });
 
   const tDepth = document.getElementById("tDepth") as HTMLDivElement;
-  tDepth.addEventListener("pointerup", () => {
+  const flipDepth = (): void => {
     previewDepth = !previewDepth;
     tDepth.classList.toggle("on", previewDepth);
+    tDepth.setAttribute("aria-checked", String(previewDepth));
     depthBadge.classList.toggle("show", previewDepth);
     if (srcPixels) apply2D();
+  };
+  tDepth.addEventListener("pointerup", flipDepth);
+  tDepth.addEventListener("keydown", (e) => {
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      flipDepth();
+    }
   });
 
   const fSourceInput = document.getElementById(
@@ -91,7 +143,8 @@ export function initDepth2D(): void {
     .addEventListener("click", () => fDepthInput.click());
 
   fSourceInput.addEventListener("change", (e) => {
-    const f = (e.target as HTMLInputElement).files?.[0];
+    const input = e.target as HTMLInputElement;
+    const f = input.files?.[0];
     if (!f) return;
     const r = new FileReader();
     r.onload = (ev) => {
@@ -103,9 +156,11 @@ export function initDepth2D(): void {
       img.src = ev.target!.result as string;
     };
     r.readAsDataURL(f);
+    input.value = "";
   });
   fDepthInput.addEventListener("change", (e) => {
-    const f = (e.target as HTMLInputElement).files?.[0];
+    const input = e.target as HTMLInputElement;
+    const f = input.files?.[0];
     if (!f) return;
     const r = new FileReader();
     r.onload = (ev) => {
@@ -117,6 +172,7 @@ export function initDepth2D(): void {
       img.src = ev.target!.result as string;
     };
     r.readAsDataURL(f);
+    input.value = "";
   });
 
   document.getElementById("bDownload")!.addEventListener("click", () => {
@@ -152,15 +208,19 @@ export function initDepth2D(): void {
   function openInNewTab(): void {
     try {
       const d = c2d.toDataURL("image/png");
-      const w = window.open("");
-      if (w) {
-        w.document.write(
-          '<html><head><title>Anaglyph</title></head><body style="margin:0;background:#111;display:flex;align-items:center;justify-content:center;min-height:100vh;"><img src="' +
-          d +
-          '" style="max-width:100%;max-height:100vh;"/></body></html>',
-        );
-        w.document.close();
+      const html =
+        '<html><head><title>Anaglyph</title></head><body style="margin:0;background:#111;display:flex;align-items:center;justify-content:center;min-height:100vh;"><img src="' +
+        d +
+        '" style="max-width:100%;max-height:100vh;"/></body></html>';
+      const blob = new Blob([html], { type: "text/html" });
+      const url = URL.createObjectURL(blob);
+      const w = window.open(url);
+      if (!w) {
+        URL.revokeObjectURL(url);
+        showToast("Popup blocked");
+        return;
       }
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch {
       showToast("Download failed");
     }
@@ -175,6 +235,8 @@ export function initDepth2D(): void {
       w = Math.round(w * s);
       h = Math.round(h * s);
     }
+    srcPixels = null;
+    depthPixels = null;
     const tmp = document.createElement("canvas");
     tmp.width = w;
     tmp.height = h;
@@ -192,6 +254,7 @@ export function initDepth2D(): void {
       showToast("Upload a source image first");
       return;
     }
+    depthPixels = null;
     const tmp = document.createElement("canvas");
     tmp.width = srcW;
     tmp.height = srcH;

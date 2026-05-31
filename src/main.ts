@@ -34,6 +34,15 @@ sFov.addEventListener("input", (e) => {
   api.setFov(cfg.fov);
 });
 
+const sRenderScale = document.getElementById(
+  "sRenderScale",
+) as HTMLInputElement;
+sRenderScale.addEventListener("input", (e) => {
+  const v = parseFloat((e.target as HTMLInputElement).value);
+  document.getElementById("vRenderScale")!.textContent = v.toFixed(1);
+  api.setRenderScale(v);
+});
+
 const infobarMode = document.getElementById("infobarMode") as HTMLSpanElement;
 function apply3dMode(modeKey: AnaglyphModeKey): void {
   api.setMode(modeKey);
@@ -51,10 +60,19 @@ function bindToggle<K extends keyof typeof cfg>(
   cb: (v: boolean) => void,
 ): void {
   const el = document.getElementById(id) as HTMLDivElement;
-  el.addEventListener("pointerup", () => {
+  const flip = (): void => {
     (cfg[key] as boolean) = !(cfg[key] as boolean);
-    el.classList.toggle("on", cfg[key] as boolean);
-    cb(cfg[key] as boolean);
+    const v = cfg[key] as boolean;
+    el.classList.toggle("on", v);
+    el.setAttribute("aria-checked", String(v));
+    cb(v);
+  };
+  el.addEventListener("pointerup", flip);
+  el.addEventListener("keydown", (e) => {
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      flip();
+    }
   });
 }
 bindToggle("tRotate", "autoRotate", (v) => api.setAutoRotate(v));

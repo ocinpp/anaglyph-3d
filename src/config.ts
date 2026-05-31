@@ -7,6 +7,8 @@ export interface Config {
   autoRotate: boolean;
   grid: boolean;
   particles: boolean;
+  renderScale: number;
+  useHalfFloat: boolean;
 }
 
 export const cfg: Config = {
@@ -16,4 +18,6 @@ export const cfg: Config = {
   autoRotate: true,
   grid: true,
   particles: true,
+  renderScale: 1.0,
+  useHalfFloat: true,
 };
