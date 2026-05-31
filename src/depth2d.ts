@@ -41,7 +41,7 @@ export function initDepth2D(): void {
   document
     .getElementById("mclose")!
     .addEventListener("click", () => modal.classList.remove("show"));
-  modal.addEventListener("click", (e) => {
+  modal.addEventListener("pointerup", (e) => {
     if (e.target === modal) modal.classList.remove("show");
   });
 
@@ -70,7 +70,7 @@ export function initDepth2D(): void {
   });
 
   const tDepth = document.getElementById("tDepth") as HTMLDivElement;
-  tDepth.addEventListener("click", () => {
+  tDepth.addEventListener("pointerup", () => {
     previewDepth = !previewDepth;
     tDepth.classList.toggle("on", previewDepth);
     depthBadge.classList.toggle("show", previewDepth);

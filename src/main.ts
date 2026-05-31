@@ -51,7 +51,7 @@ function bindToggle<K extends keyof typeof cfg>(
   cb: (v: boolean) => void,
 ): void {
   const el = document.getElementById(id) as HTMLDivElement;
-  el.addEventListener("click", () => {
+  el.addEventListener("pointerup", () => {
     (cfg[key] as boolean) = !(cfg[key] as boolean);
     el.classList.toggle("on", cfg[key] as boolean);
     cb(cfg[key] as boolean);

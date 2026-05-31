@@ -86,6 +86,8 @@
     cursor: pointer;
     transition: background 0.2s;
     flex-shrink: 0;
+    touch-action: none;
+    user-select: none;
   }
   .tog.on {
     background: var(--color-accent);
