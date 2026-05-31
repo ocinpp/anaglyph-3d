@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { cfg } from "./config.ts";
 import { anaglyphModes, type AnaglyphModeKey } from "./anaglyphModes.ts";
+import { recordFrame } from "./perf.ts";
 
 export interface SceneAPI {
   canvas: HTMLCanvasElement;
@@ -61,7 +62,8 @@ export function initScene(canvas: HTMLCanvasElement): SceneAPI {
   const leftRT = new THREE.WebGLRenderTarget(rtW, rtH, rtOpts);
   const rightRT = new THREE.WebGLRenderTarget(rtW, rtH, rtOpts);
 
-  /* Unified Anaglyph + Cross-Eye Shader */
+  /* Unified Anaglyph / Cross-Eye / Parallel SBS / Over-Under Shader.
+     uMode: 0 = anaglyph, 1 = crosseye, 2 = parallel SBS, 3 = over/under */
   const compMat = new THREE.ShaderMaterial({
     uniforms: {
       tLeft: { value: null },
@@ -87,15 +89,23 @@ export function initScene(canvas: HTMLCanvasElement): SceneAPI {
         uniform float uMode;
         varying vec2 vUv;
         void main(){
-            if(uMode > 0.5){
-                float side = step(0.5, vUv.x);
-                vec2 uv = vec2(vUv.x * 2.0 - side, vUv.y);
-                gl_FragColor = mix(texture2D(tRight, uv), texture2D(tLeft, uv), side);
-            } else {
+            if (uMode < 0.5) {
                 vec3 L = texture2D(tLeft, vUv).rgb;
                 vec3 R = texture2D(tRight, vUv).rgb;
                 vec3 c = uLMat * L + uRMat * R;
                 gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+            } else if (uMode < 1.5) {
+                float side = step(0.5, vUv.x);
+                vec2 uv = vec2(vUv.x * 2.0 - side, vUv.y);
+                gl_FragColor = mix(texture2D(tRight, uv), texture2D(tLeft, uv), side);
+            } else if (uMode < 2.5) {
+                float side = step(0.5, vUv.x);
+                vec2 uv = vec2(vUv.x * 2.0 - side, vUv.y);
+                gl_FragColor = mix(texture2D(tLeft, uv), texture2D(tRight, uv), side);
+            } else {
+                float side = step(0.5, vUv.y);
+                vec2 uv = vec2(vUv.x, vUv.y * 2.0 - side);
+                gl_FragColor = mix(texture2D(tRight, uv), texture2D(tLeft, uv), side);
             }
         }`,
     depthTest: false,
@@ -228,6 +238,7 @@ export function initScene(canvas: HTMLCanvasElement): SceneAPI {
   function animate(): void {
     if (isContextLost) return;
     rafHandle = requestAnimationFrame(animate);
+    recordFrame();
     const dt = clock.getDelta();
     const t = clock.getElapsedTime();
     controls.update();
@@ -303,10 +314,22 @@ export function initScene(canvas: HTMLCanvasElement): SceneAPI {
   function setMode(key: AnaglyphModeKey): void {
     cfg.mode = key;
     const mode = anaglyphModes[key];
-    const isCrossEye = mode.isCrossEye;
-    compMat.uniforms.uMode!.value = isCrossEye ? 1.0 : 0.0;
-    canvas.classList.toggle("cross-eye", isCrossEye);
-    if (!isCrossEye && mode.lMat && mode.rMat) {
+    const layout = mode.layout;
+    const uModeVal =
+      layout === "anaglyph"
+        ? 0.0
+        : layout === "crosseye"
+          ? 1.0
+          : layout === "parallel"
+            ? 2.0
+            : 3.0;
+    compMat.uniforms.uMode!.value = uModeVal;
+    canvas.classList.toggle(
+      "split-v",
+      layout === "crosseye" || layout === "parallel",
+    );
+    canvas.classList.toggle("split-h", layout === "ou");
+    if (layout === "anaglyph" && mode.lMat && mode.rMat) {
       (compMat.uniforms.uLMat!.value as THREE.Matrix3).fromArray(
         mode.lMat as unknown as number[],
       );

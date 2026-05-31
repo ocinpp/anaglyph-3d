@@ -4,8 +4,10 @@ export type Mat9 = readonly [
   number, number, number,
 ];
 
+export type Layout = "anaglyph" | "crosseye" | "parallel" | "ou";
+
 export interface AnaglyphMode {
-  isCrossEye: boolean;
+  layout: Layout;
   isGlasses: boolean;
   glassesDesc: string;
   lMat?: Mat9;
@@ -19,7 +21,9 @@ export type AnaglyphModeKey =
   | "ab-half"
   | "rg-true"
   | "rb-true"
-  | "ce";
+  | "ce"
+  | "parallel"
+  | "ou";
 
 /* ══════════════════════════════════════
    Anaglyph Algorithms & Matrices
@@ -27,7 +31,7 @@ export type AnaglyphModeKey =
    ══════════════════════════════════════ */
 export const anaglyphModes: Record<AnaglyphModeKey, AnaglyphMode> = {
   "rc-true": {
-    isCrossEye: false,
+    layout: "anaglyph",
     isGlasses: true,
     glassesDesc:
       'Left eye = <span class="a">Red</span> &bull; Right eye = <span class="a">Cyan</span>',
@@ -35,7 +39,7 @@ export const anaglyphModes: Record<AnaglyphModeKey, AnaglyphMode> = {
     rMat: [0, 0, 0, 0, 1, 0, 0, 0, 1],
   },
   "rc-half": {
-    isCrossEye: false,
+    layout: "anaglyph",
     isGlasses: true,
     glassesDesc:
       'Left eye = <span class="a">Red (Luma)</span> &bull; Right eye = <span class="a">Cyan</span>',
@@ -43,7 +47,7 @@ export const anaglyphModes: Record<AnaglyphModeKey, AnaglyphMode> = {
     rMat: [0, 0, 0, 0, 1, 0, 0, 0, 1],
   },
   "rc-dubois": {
-    isCrossEye: false,
+    layout: "anaglyph",
     isGlasses: true,
     glassesDesc:
       'Left eye = <span class="a">Red (Dubois)</span> &bull; Right eye = <span class="a">Cyan (Dubois)</span>',
@@ -51,7 +55,7 @@ export const anaglyphModes: Record<AnaglyphModeKey, AnaglyphMode> = {
     rMat: [-0.011, 0.377, 0.026, -0.032, 0.761, 0.093, -0.007, 0.009, 0.812],
   },
   "ab-half": {
-    isCrossEye: false,
+    layout: "anaglyph",
     isGlasses: true,
     glassesDesc:
       'Left eye = <span class="a">Amber (Luma)</span> &bull; Right eye = <span class="a">Blue</span>',
@@ -59,7 +63,7 @@ export const anaglyphModes: Record<AnaglyphModeKey, AnaglyphMode> = {
     rMat: [0, 0, 0, 0, 0, 0, 0, 0, 1],
   },
   "rg-true": {
-    isCrossEye: false,
+    layout: "anaglyph",
     isGlasses: true,
     glassesDesc:
       'Left eye = <span class="a">Red</span> &bull; Right eye = <span class="a">Green</span>',
@@ -67,7 +71,7 @@ export const anaglyphModes: Record<AnaglyphModeKey, AnaglyphMode> = {
     rMat: [0, 0, 0, 0, 1, 0, 0, 0, 0],
   },
   "rb-true": {
-    isCrossEye: false,
+    layout: "anaglyph",
     isGlasses: true,
     glassesDesc:
       'Left eye = <span class="a">Red</span> &bull; Right eye = <span class="a">Blue</span>',
@@ -75,9 +79,21 @@ export const anaglyphModes: Record<AnaglyphModeKey, AnaglyphMode> = {
     rMat: [0, 0, 0, 0, 0, 0, 0, 0, 1],
   },
   ce: {
-    isCrossEye: true,
+    layout: "crosseye",
     isGlasses: false,
     glassesDesc:
       'Cross your eyes to see 3D — <span class="a">No glasses needed</span>',
+  },
+  parallel: {
+    layout: "parallel",
+    isGlasses: false,
+    glassesDesc:
+      'Side-by-side parallel (VR / Cardboard) &bull; <span class="a">No glasses</span>',
+  },
+  ou: {
+    layout: "ou",
+    isGlasses: false,
+    glassesDesc:
+      'Over/under stereo (VR headset) &bull; <span class="a">No glasses</span>',
   },
 };

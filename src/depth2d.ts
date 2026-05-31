@@ -1,8 +1,18 @@
 import { anaglyphModes, type AnaglyphModeKey } from "./anaglyphModes.ts";
+import { defaultDepth2D } from "./config.ts";
 import { showToast } from "./toast.ts";
 import { throttleRaf } from "./utils.ts";
+import { notifyChange, type PersistedState } from "./persist.ts";
+import { recordApply2d } from "./perf.ts";
+import { computeStereo } from "./stereoPixels.ts";
 
-export function initDepth2D(): void {
+export interface Depth2DAPI {
+  reset(): void;
+}
+
+type DownloadFormat = "png" | "jpeg" | "webp";
+
+export function initDepth2D(initial?: Partial<PersistedState>): Depth2DAPI {
   const modal = document.getElementById("modal") as HTMLDivElement;
   const c2d = document.getElementById("c2d") as HTMLCanvasElement;
   // willReadFrequently forces a software-backed canvas; kept because apply2D
@@ -16,19 +26,23 @@ export function initDepth2D(): void {
   let depthPixels: Uint8ClampedArray | null = null;
   let srcW = 0;
   let srcH = 0;
-  let offset2d = 12;
-  let convergence2d = 0.3;
+  let offset2d = initial?.offset2d ?? defaultDepth2D.offset2d;
+  let convergence2d = initial?.convergence2d ?? defaultDepth2D.convergence2d;
   let previewDepth = false;
-  let mode2d: AnaglyphModeKey = "rc-dubois";
+  let mode2d: AnaglyphModeKey = initial?.mode2d ?? defaultDepth2D.mode2d;
+  let downloadFormat: DownloadFormat = "png";
 
   const recOff = document.getElementById("recOff") as HTMLSpanElement;
   const recConv = document.getElementById("recConv") as HTMLSpanElement;
 
   function update2dRecommendations(): void {
-    const mode = anaglyphModes[mode2d];
-    if (mode.isCrossEye) {
+    const layout = anaglyphModes[mode2d].layout;
+    if (layout === "crosseye") {
       recOff.textContent = "(Cross-Eye: 4-8px)";
       recConv.textContent = "(Cross-Eye: 0.20-0.35)";
+    } else if (layout === "parallel" || layout === "ou") {
+      recOff.textContent = "(VR: 8-16px)";
+      recConv.textContent = "(VR: 0.25-0.40)";
     } else {
       recOff.textContent = "(Glasses: 10-20px)";
       recConv.textContent = "(Glasses: 0.25-0.40)";
@@ -94,23 +108,40 @@ export function initDepth2D(): void {
   });
 
   const sOff = document.getElementById("sOff") as HTMLInputElement;
+  sOff.value = String(offset2d);
+  document.getElementById("vOff")!.textContent = offset2d + "px";
   sOff.addEventListener("input", (e) => {
     offset2d = parseInt((e.target as HTMLInputElement).value);
     document.getElementById("vOff")!.textContent = offset2d + "px";
     apply2DThrottled();
+    notifyChange({ offset2d });
   });
   const sConv = document.getElementById("sConv") as HTMLInputElement;
+  sConv.value = String(convergence2d);
+  document.getElementById("vConv")!.textContent = convergence2d.toFixed(2);
   sConv.addEventListener("input", (e) => {
     convergence2d = parseFloat((e.target as HTMLInputElement).value);
     document.getElementById("vConv")!.textContent = convergence2d.toFixed(2);
     apply2DThrottled();
+    notifyChange({ convergence2d });
   });
 
   const sel2d = document.getElementById("sel2dMode") as HTMLSelectElement;
+  sel2d.value = mode2d;
   sel2d.addEventListener("change", (e) => {
     mode2d = (e.target as HTMLSelectElement).value as AnaglyphModeKey;
     update2dRecommendations();
     if (srcPixels) apply2D();
+    notifyChange({ mode2d });
+  });
+
+  const selFormat = document.getElementById("selFormat") as HTMLSelectElement;
+  const bDownloadLabel = document.getElementById(
+    "bDownloadLabel",
+  ) as HTMLSpanElement;
+  selFormat.addEventListener("change", (e) => {
+    downloadFormat = (e.target as HTMLSelectElement).value as DownloadFormat;
+    bDownloadLabel.textContent = "Download " + downloadFormat.toUpperCase();
   });
 
   const tDepth = document.getElementById("tDepth") as HTMLDivElement;
@@ -181,25 +212,36 @@ export function initDepth2D(): void {
       return;
     }
     apply2D();
+    const mime =
+      downloadFormat === "png"
+        ? "image/png"
+        : downloadFormat === "jpeg"
+          ? "image/jpeg"
+          : "image/webp";
+    const quality = downloadFormat === "png" ? undefined : 0.92;
     try {
-      c2d.toBlob((blob) => {
-        if (!blob) {
-          openInNewTab();
-          return;
-        }
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.style.display = "none";
-        a.href = url;
-        a.download = "anaglyph-depth-3d.png";
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(() => {
-          document.body.removeChild(a);
-          URL.revokeObjectURL(url);
-        }, 200);
-        showToast("Downloading...");
-      }, "image/png");
+      c2d.toBlob(
+        (blob) => {
+          if (!blob) {
+            openInNewTab();
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.style.display = "none";
+          a.href = url;
+          a.download = "anaglyph-depth-3d." + downloadFormat;
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => {
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+          }, 200);
+          showToast("Downloading...");
+        },
+        mime,
+        quality,
+      );
     } catch {
       openInNewTab();
     }
@@ -375,116 +417,41 @@ export function initDepth2D(): void {
 
   function apply2D(): void {
     if (!srcPixels || !depthPixels) return;
-
-    const w = srcW;
-    const h = srcH;
-    const mode = anaglyphModes[mode2d];
-    const isCrossEye = mode.isCrossEye;
-    const outW = isCrossEye ? w * 2 : w;
+    const t0 = performance.now();
+    const { data, outW, outH } = computeStereo({
+      src: srcPixels,
+      depth: depthPixels,
+      srcW,
+      srcH,
+      mode: anaglyphModes[mode2d],
+      offset2d,
+      convergence2d,
+      previewDepth,
+    });
     c2d.width = outW;
-    c2d.height = h;
-
-    const src = srcPixels;
-    const depth = depthPixels;
-    const dst = ctx2d.createImageData(outW, h);
-    const out = dst.data;
-    const maxOff = offset2d;
-    const conv = convergence2d;
-
-    if (previewDepth) {
-      if (isCrossEye) {
-        for (let y = 0; y < h; y++) {
-          for (let x = 0; x < outW; x++) {
-            const i = (y * outW + x) * 4;
-            const localX = x < w ? x : x - w;
-            const si = (y * w + localX) * 4;
-            out[i] = depth[si]!;
-            out[i + 1] = depth[si + 1]!;
-            out[i + 2] = depth[si + 2]!;
-            out[i + 3] = 255;
-          }
-        }
-        for (let y = 0; y < h; y++) {
-          const gi = (y * outW + w) * 4;
-          out[gi] = Math.min(255, out[gi]! + 80);
-          out[gi + 1] = Math.min(255, out[gi + 1]! + 80);
-          out[gi + 2] = Math.min(255, out[gi + 2]! + 80);
-        }
-      } else {
-        for (let i = 0; i < depth.length; i += 4) {
-          out[i] = depth[i]!;
-          out[i + 1] = depth[i + 1]!;
-          out[i + 2] = depth[i + 2]!;
-          out[i + 3] = 255;
-        }
-      }
-      ctx2d.putImageData(dst, 0, 0);
-      return;
-    }
-
-    if (isCrossEye) {
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < outW; x++) {
-          const i = (y * outW + x) * 4;
-          const isLeftHalf = x < w;
-          const localX = isLeftHalf ? x : x - w;
-          const depthI = (y * w + localX) * 4;
-          const d = depth[depthI]! / 255;
-          const dx = Math.round((d - conv) * maxOff);
-          let srcX = isLeftHalf ? localX + dx : localX - dx;
-          srcX = Math.min(w - 1, Math.max(0, srcX));
-          const srcI = (y * w + srcX) * 4;
-          out[i] = src[srcI]!;
-          out[i + 1] = src[srcI + 1]!;
-          out[i + 2] = src[srcI + 2]!;
-          out[i + 3] = 255;
-        }
-      }
-      for (let y = 0; y < h; y++) {
-        const gi = (y * outW + w) * 4;
-        out[gi] = Math.min(255, out[gi]! + 60);
-        out[gi + 1] = Math.min(255, out[gi + 1]! + 60);
-        out[gi + 2] = Math.min(255, out[gi + 2]! + 60);
-        out[gi + 3] = 255;
-      }
-    } else {
-      const lM = mode.lMat!;
-      const rM = mode.rMat!;
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          const i = (y * w + x) * 4;
-          const d = depth[i]! / 255;
-          const dx = Math.round((d - conv) * maxOff);
-
-          const lx = Math.min(w - 1, Math.max(0, x - dx));
-          const rx = Math.min(w - 1, Math.max(0, x + dx));
-          const li = (y * w + lx) * 4;
-          const ri = (y * w + rx) * 4;
-
-          const lR = src[li]!,
-            lG = src[li + 1]!,
-            lB = src[li + 2]!;
-          const rR = src[ri]!,
-            rG = src[ri + 1]!,
-            rB = src[ri + 2]!;
-
-          const oR =
-            lM[0] * lR + lM[3] * lG + lM[6] * lB +
-            rM[0] * rR + rM[3] * rG + rM[6] * rB;
-          const oG =
-            lM[1] * lR + lM[4] * lG + lM[7] * lB +
-            rM[1] * rR + rM[4] * rG + rM[7] * rB;
-          const oB =
-            lM[2] * lR + lM[5] * lG + lM[8] * lB +
-            rM[2] * rR + rM[5] * rG + rM[8] * rB;
-
-          out[i] = Math.max(0, Math.min(255, oR));
-          out[i + 1] = Math.max(0, Math.min(255, oG));
-          out[i + 2] = Math.max(0, Math.min(255, oB));
-          out[i + 3] = 255;
-        }
-      }
-    }
+    c2d.height = outH;
+    const dst = ctx2d.createImageData(outW, outH);
+    dst.data.set(data);
     ctx2d.putImageData(dst, 0, 0);
+    recordApply2d(performance.now() - t0);
   }
+
+  function reset(): void {
+    mode2d = defaultDepth2D.mode2d;
+    offset2d = defaultDepth2D.offset2d;
+    convergence2d = defaultDepth2D.convergence2d;
+    previewDepth = false;
+    sel2d.value = mode2d;
+    sOff.value = String(offset2d);
+    sConv.value = String(convergence2d);
+    document.getElementById("vOff")!.textContent = offset2d + "px";
+    document.getElementById("vConv")!.textContent = convergence2d.toFixed(2);
+    tDepth.classList.remove("on");
+    tDepth.setAttribute("aria-checked", "false");
+    depthBadge.classList.remove("show");
+    update2dRecommendations();
+    if (srcPixels) apply2D();
+  }
+
+  return { reset };
 }

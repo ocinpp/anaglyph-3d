@@ -11,7 +11,7 @@ export interface Config {
   useHalfFloat: boolean;
 }
 
-export const cfg: Config = {
+export const defaultCfg: Config = {
   eyeSep: 0.32,
   fov: 65,
   mode: "rc-dubois",
@@ -21,3 +21,11 @@ export const cfg: Config = {
   renderScale: 1.0,
   useHalfFloat: true,
 };
+
+export const defaultDepth2D = {
+  mode2d: "rc-dubois" as const,
+  offset2d: 12,
+  convergence2d: 0.3,
+};
+
+export const cfg: Config = { ...defaultCfg };
