@@ -1,5 +1,6 @@
 import { anaglyphModes, type AnaglyphModeKey } from "./anaglyphModes.ts";
 import { showToast } from "./toast.ts";
+import { throttleRaf } from "./utils.ts";
 
 export function initDepth2D(): void {
   const modal = document.getElementById("modal") as HTMLDivElement;
@@ -44,17 +45,21 @@ export function initDepth2D(): void {
     if (e.target === modal) modal.classList.remove("show");
   });
 
+  const apply2DThrottled = throttleRaf(() => {
+    if (srcPixels) apply2D();
+  });
+
   const sOff = document.getElementById("sOff") as HTMLInputElement;
   sOff.addEventListener("input", (e) => {
     offset2d = parseInt((e.target as HTMLInputElement).value);
     document.getElementById("vOff")!.textContent = offset2d + "px";
-    if (srcPixels) apply2D();
+    apply2DThrottled();
   });
   const sConv = document.getElementById("sConv") as HTMLInputElement;
   sConv.addEventListener("input", (e) => {
     convergence2d = parseFloat((e.target as HTMLInputElement).value);
     document.getElementById("vConv")!.textContent = convergence2d.toFixed(2);
-    if (srcPixels) apply2D();
+    apply2DThrottled();
   });
 
   const sel2d = document.getElementById("sel2dMode") as HTMLSelectElement;
@@ -151,8 +156,8 @@ export function initDepth2D(): void {
       if (w) {
         w.document.write(
           '<html><head><title>Anaglyph</title></head><body style="margin:0;background:#111;display:flex;align-items:center;justify-content:center;min-height:100vh;"><img src="' +
-            d +
-            '" style="max-width:100%;max-height:100vh;"/></body></html>',
+          d +
+          '" style="max-width:100%;max-height:100vh;"/></body></html>',
         );
         w.document.close();
       }
