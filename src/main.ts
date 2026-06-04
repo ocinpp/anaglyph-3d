@@ -2,6 +2,7 @@ import "./style.css";
 import { cfg, defaultCfg } from "./config.ts";
 import { anaglyphModes, type AnaglyphModeKey } from "./anaglyphModes.ts";
 import type { Depth2DAPI } from "./depth2d.ts";
+import type { VideoSandboxAPI } from "./video2d.ts";
 import {
   clearPersisted,
   getShareUrl,
@@ -138,6 +139,15 @@ document.getElementById("b2d")!.addEventListener("click", async () => {
   depth2dApi.open();
 });
 
+let videoApi: VideoSandboxAPI | null = null;
+document.getElementById("bVid")!.addEventListener("click", async () => {
+  if (!videoApi) {
+    const { initVideoSandbox } = await import("./video2d.ts");
+    videoApi = initVideoSandbox();
+  }
+  videoApi.open();
+});
+
 document.getElementById("bShare")!.addEventListener("click", () => {
   const url = getShareUrl();
   navigator.clipboard
@@ -175,6 +185,7 @@ document.getElementById("bResetAll")!.addEventListener("click", () => {
   apply3dMode(cfg.mode);
   api.resetView();
   depth2dApi?.reset();
+  videoApi?.reset();
   clearPersisted();
   showToast("All settings reset");
 });
