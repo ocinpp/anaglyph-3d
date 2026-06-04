@@ -179,4 +179,85 @@ test.describe("Anaglyph 3D Studio — smoke tests", () => {
     await waitForAppReady(page);
     await expect(page.locator("#perf")).toBeVisible();
   });
+
+  // ── Video Sandbox modal ───────────────────────────────────────────────────────
+
+  test("Video Sandbox button is visible in the panel", async ({ page }) => {
+    await expect(page.locator("#bVid")).toBeVisible();
+  });
+
+  test("video modal is hidden by default", async ({ page }) => {
+    const modal = page.locator("#videoModal");
+    await expect(modal).not.toHaveClass(/show/);
+    await expect(modal).toHaveAttribute("aria-hidden", "true");
+  });
+
+  test("video modal opens when button clicked", async ({ page }) => {
+    await page.locator("#bVid").click();
+    const modal = page.locator("#videoModal");
+    await expect(modal).toHaveClass(/show/, { timeout: 10_000 });
+    await expect(modal).toHaveAttribute("aria-hidden", "false");
+  });
+
+  test("video modal closes with X button", async ({ page }) => {
+    await page.locator("#bVid").click();
+    const modal = page.locator("#videoModal");
+    await expect(modal).toHaveClass(/show/, { timeout: 10_000 });
+
+    await page.locator("#vidClose").click();
+    await expect(modal).not.toHaveClass(/show/);
+    await expect(modal).toHaveAttribute("aria-hidden", "true");
+  });
+
+  test("video modal closes with ESC key", async ({ page }) => {
+    await page.locator("#bVid").click();
+    const modal = page.locator("#videoModal");
+    await expect(modal).toHaveClass(/show/, { timeout: 10_000 });
+
+    await page.keyboard.press("Escape");
+    await expect(modal).not.toHaveClass(/show/);
+  });
+
+  test("video parallax slider updates display value", async ({ page }) => {
+    await page.locator("#bVid").click();
+    await expect(page.locator("#videoModal")).toHaveClass(/show/, {
+      timeout: 10_000,
+    });
+
+    await page.locator("#sVidOff").evaluate((el: HTMLInputElement) => {
+      el.value = "20";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await expect(page.locator("#vVidOff")).toHaveText("20px");
+  });
+
+  test("video convergence slider updates display value", async ({ page }) => {
+    await page.locator("#bVid").click();
+    await expect(page.locator("#videoModal")).toHaveClass(/show/, {
+      timeout: 10_000,
+    });
+
+    await page.locator("#sVidConv").evaluate((el: HTMLInputElement) => {
+      el.value = "0.55";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await expect(page.locator("#vVidConv")).toHaveText("0.55");
+  });
+
+  test("video mode selector contains all 7 layout options", async ({
+    page,
+  }) => {
+    await page.locator("#bVid").click();
+    await expect(page.locator("#videoModal")).toHaveClass(/show/, {
+      timeout: 10_000,
+    });
+
+    const options = await page.locator("#selVidMode option").allTextContents();
+    expect(options).toHaveLength(7);
+    // Spot-check key entries
+    expect(options.some((t) => t.includes("Dubois"))).toBe(true);
+    expect(options.some((t) => t.includes("Cross-Eye"))).toBe(true);
+    expect(options.some((t) => t.includes("Parallel"))).toBe(true);
+    expect(options.some((t) => t.includes("Over"))).toBe(true);
+  });
 });
