@@ -117,10 +117,12 @@ test.describe("Anaglyph 3D Studio — smoke tests", () => {
       el.dispatchEvent(new Event("input", { bubbles: true }));
       el.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    // notifyChange debounces to 300 ms
-    await page.waitForTimeout(400);
-    const hash = await page.evaluate(() => window.location.hash);
-    expect(hash).toMatch(/s=0\.6/);
+    // notifyChange debounces to 300 ms; poll because slow CI runners can
+    // delay the setTimeout past the debounce window under load.
+    await expect.poll(
+      async () => page.evaluate(() => window.location.hash),
+      { timeout: 2000 },
+    ).toMatch(/s=0\.6/);
   });
 
   // ── Reset All ───────────────────────────────────────────────────────────────
