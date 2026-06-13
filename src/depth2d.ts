@@ -4,7 +4,7 @@ import { showToast } from "./toast.ts";
 import { throttleRaf } from "./utils.ts";
 import { notifyChange, type PersistedState } from "./persist.ts";
 import { recordApply2d } from "./perf.ts";
-import { computeStereo } from "./stereoPixels.ts";
+import { computeStereo, analyzeDepth, type AutoTuneStrategy } from "./stereoPixels.ts";
 
 export interface Depth2DAPI {
   reset(): void;
@@ -32,6 +32,8 @@ export function initDepth2D(initial?: Partial<PersistedState>): Depth2DAPI {
   let previewDepth = false;
   let mode2d: AnaglyphModeKey = initial?.mode2d ?? defaultDepth2D.mode2d;
   let downloadFormat: DownloadFormat = "png";
+  /** True when the user has uploaded a real depth map (vs. procedural fallback). */
+  let hasCustomDepth = false;
 
   const recOff = document.getElementById("recOff") as HTMLSpanElement;
   const recConv = document.getElementById("recConv") as HTMLSpanElement;
@@ -50,6 +52,22 @@ export function initDepth2D(initial?: Partial<PersistedState>): Depth2DAPI {
     }
   }
   update2dRecommendations();
+
+  /** Apply the auto-tune result from analyzeDepth to the sliders + state. */
+  function runAutoTune(strategy: AutoTuneStrategy): void {
+    if (!depthPixels) return;
+    const layout = anaglyphModes[mode2d].layout;
+    const result = analyzeDepth(depthPixels, srcW, srcH, layout, strategy, 60);
+    offset2d = result.offset;
+    convergence2d = result.convergence;
+    sOff.value = String(offset2d);
+    document.getElementById("vOff")!.textContent = offset2d + "px";
+    sConv.value = String(convergence2d);
+    document.getElementById("vConv")!.textContent = convergence2d.toFixed(2);
+    notifyChange({ offset2d, convergence2d });
+    apply2D();
+    showToast("Auto-Tune applied");
+  }
 
   let lastFocused: HTMLElement | null = null;
 
@@ -172,6 +190,13 @@ export function initDepth2D(initial?: Partial<PersistedState>): Depth2DAPI {
   document
     .getElementById("bUploadDepth")!
     .addEventListener("click", () => fDepthInput.click());
+  document.getElementById("bAutoTune")!.addEventListener("click", () => {
+    if (!depthPixels) {
+      showToast("Load an image first");
+      return;
+    }
+    runAutoTune(hasCustomDepth ? "subject" : "range");
+  });
 
   fSourceInput.addEventListener("change", (e) => {
     const input = e.target as HTMLInputElement;
@@ -287,8 +312,10 @@ export function initDepth2D(initial?: Partial<PersistedState>): Depth2DAPI {
     srcPixels = tctx.getImageData(0, 0, w, h).data;
     srcW = w;
     srcH = h;
+    hasCustomDepth = false;
     generateAutoDepthMap();
-    apply2D();
+    // Auto-tune with "range" strategy for procedural depth maps.
+    runAutoTune("range");
   }
 
   function loadDepthMap(img: HTMLImageElement): void {
@@ -303,7 +330,9 @@ export function initDepth2D(initial?: Partial<PersistedState>): Depth2DAPI {
     const tctx = tmp.getContext("2d")!;
     tctx.drawImage(img, 0, 0, srcW, srcH);
     depthPixels = tctx.getImageData(0, 0, srcW, srcH).data;
-    apply2D();
+    hasCustomDepth = true;
+    // Auto-tune with "subject" strategy for real depth maps.
+    runAutoTune("subject");
   }
 
   function generateAutoDepthMap(): void {
@@ -411,8 +440,9 @@ export function initDepth2D(initial?: Partial<PersistedState>): Depth2DAPI {
     srcPixels = ctx2d.getImageData(0, 0, W, H).data;
     srcW = W;
     srcH = H;
+    hasCustomDepth = false;
     generateAutoDepthMap();
-    apply2D();
+    runAutoTune("range");
   }
 
   function apply2D(): void {

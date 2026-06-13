@@ -260,4 +260,20 @@ test.describe("Anaglyph 3D Studio — smoke tests", () => {
     expect(options.some((t) => t.includes("Parallel"))).toBe(true);
     expect(options.some((t) => t.includes("Over"))).toBe(true);
   });
+
+  test("2D modal auto-tune button is present", async ({ page }) => {
+    await page.locator("#b2d").click();
+    await expect(page.locator("#modal")).toHaveClass(/show/, {
+      timeout: 10_000,
+    });
+    await expect(page.locator("#bAutoTune")).toBeVisible();
+  });
+
+  test("video modal auto-tune button is present", async ({ page }) => {
+    await page.locator("#bVid").click();
+    await expect(page.locator("#videoModal")).toHaveClass(/show/, {
+      timeout: 10_000,
+    });
+    await expect(page.locator("#bVidAutoTune")).toBeVisible();
+  });
 });

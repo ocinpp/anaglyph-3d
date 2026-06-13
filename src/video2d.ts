@@ -1,6 +1,6 @@
 import { anaglyphModes, type AnaglyphModeKey } from "./anaglyphModes.ts";
 import { showToast } from "./toast.ts";
-import { computeStereo } from "./stereoPixels.ts";
+import { computeStereo, analyzeDepth } from "./stereoPixels.ts";
 
 export interface VideoSandboxAPI {
   reset(): void;
@@ -41,10 +41,25 @@ export function initVideoSandbox(): VideoSandboxAPI {
   let depthBuf: Uint8ClampedArray | null = null;
   let rafId = 0;
   let objectUrl: string | null = null;
+  /** True after the first auto-tune has been applied for the current video. */
+  let autoTuned = false;
 
   // Perf rolling average over the last 30 frames.
   const frameTimes: number[] = [];
   let lastDisplayUpdate = 0;
+
+  /** Apply analyzeDepth result to the sliders + local state. */
+  function runAutoTune(): void {
+    if (!depthBuf) return;
+    const layout = anaglyphModes[mode].layout;
+    const result = analyzeDepth(depthBuf, scaledW, scaledH, layout, "range", 40);
+    offset = result.offset;
+    convergence = result.convergence;
+    sOff.value = String(offset);
+    vOff.textContent = offset + "px";
+    sConv.value = convergence.toFixed(2);
+    vConv.textContent = convergence.toFixed(2);
+  }
 
   function ensureBuffers(vw: number, vh: number): void {
     const scale = vw > MAX_W ? MAX_W / vw : 1;
@@ -97,6 +112,11 @@ export function initVideoSandbox(): VideoSandboxAPI {
     scratchCtx.drawImage(video, 0, 0, scaledW, scaledH);
     const srcImg = scratchCtx.getImageData(0, 0, scaledW, scaledH).data;
     generateProceduralDepth(srcImg);
+    // Auto-tune once on the first decoded frame after a video is loaded.
+    if (!autoTuned) {
+      runAutoTune();
+      autoTuned = true;
+    }
     const { data, outW, outH } = computeStereo({
       src: srcImg,
       depth: depthBuf,
@@ -222,9 +242,20 @@ export function initVideoSandbox(): VideoSandboxAPI {
     objectUrl = URL.createObjectURL(f);
     video.src = objectUrl;
     video.load();
+    autoTuned = false; // reset so the first decoded frame triggers auto-tune
     stats.textContent = "Loading video…";
     video.play().catch(() => { });
     input.value = "";
+  });
+
+  document.getElementById("bVidAutoTune")!.addEventListener("click", () => {
+    if (!depthBuf) {
+      showToast("Upload a video first");
+      return;
+    }
+    runAutoTune();
+    if (video.paused) renderFrame();
+    showToast("Auto-Tune applied");
   });
 
   let lastFocused: HTMLElement | null = null;

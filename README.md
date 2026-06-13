@@ -20,6 +20,7 @@ A browser-based stereoscopic rendering studio built with **Vite**, **TypeScript 
 
 - Upload any image and an optional greyscale depth map; a procedural luminance+radial depth map is generated automatically when none is provided
 - Pixel-shift stereo rendered in `<canvas>` using the Dubois or half-color matrix (same algorithms as the 3D view), or the splitscreen layouts (Cross-Eye, Parallel SBS, Over/Under)
+- **Auto-Tune** — runs automatically on every upload (depth map upload uses a subject-in-centre heuristic; procedural maps use a range heuristic) and via a manual button to reset to an optimal baseline after manual adjustments. Analyses the active depth range and picks convergence + parallax strength so the maximum on-screen stereo separation never exceeds a layout-aware comfort threshold expressed as a percentage of image width (3.0% total for glasses, 1.2% for Cross-Eye, 2.4% for VR layouts ≈ 30/12/24 px on a 1000 px-wide image). Using a width-fraction rather than absolute pixels keeps the perceived strength constant across resolutions
 - **Parallax Strength** and **Convergence** sliders update the canvas on every animation frame via `requestAnimationFrame` throttling — no stutter
 - **Preview Depth** toggle swaps the canvas to show the depth map directly
 - Download as **PNG** (lossless), **JPEG** (smaller, quality 0.92), or **WebP** (quality 0.92) via `canvas.toBlob`
@@ -30,6 +31,7 @@ A browser-based stereoscopic rendering studio built with **Vite**, **TypeScript 
 - Each frame is drawn to a hidden `<canvas>`, a **procedural luminance + radial depth map** is generated on the fly, and `computeStereo` renders the result to the output canvas at up to 60 fps
 - Source video is auto-scaled to a **640 px wide internal resolution** for smooth playback; a live stats readout shows `WIDTH×HEIGHT · ms/frame · ~fps`
 - All **7 stereo layouts** are available (Dubois anaglyph, Half-Color, True Color, Amber/Blue, Cross-Eye, Parallel SBS, Over/Under) via the same mode dropdown as the 2D converter
+- **Auto-Tune** — fires once on the first decoded frame after a video loads and is also available as a manual button. Uses the range heuristic (no semantic subject in procedural depth); does not re-run per-frame to avoid parallax jitter
 - **Parallax Strength** and **Convergence** sliders update the output immediately (re-renders the current paused frame if the video is paused)
 - **Preview Depth Map** toggle shows the procedural depth that drives the parallax shift
 - The `requestAnimationFrame` loop **stops automatically** when the modal is closed — no background CPU drain
@@ -149,40 +151,42 @@ Example: `http://localhost:5173/#m=ce&s=0.50&f=80&m2=rc-dubois&o=15&c=0.30`
 
 Tests live alongside source files (`src/*.test.ts`) and run under **Vitest** with a **happy-dom** environment so browser globals (`localStorage`, `window.location`, `history`) are available without manual mocks.
 
-| File                    | What is tested                                                                                                                                                                                                                      |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stereoPixels.test.ts`  | Output dimensions for all 4 layouts; alpha channel is always 255; anaglyph zero-shift pixel math; `previewDepth` renders depth not source; cross-eye vs parallel eye-sign assignment                                                |
-| `persist.test.ts`       | `loadInitial` from localStorage and hash (with hash override); unknown key rejection; corrupted JSON recovery; `notifyChange` → `getShareUrl` round-trip; boolean 1/0 encoding; `clearPersisted` wipes storage and resets share URL |
-| `utils.test.ts`         | `debounce`: no immediate call, fires after wait, deduplicates rapid calls, passes latest args, fires again after cooldown; `throttleRaf`: defers to rAF, deduplicates, re-fires after frame resolves                                |
-| `anaglyphModes.test.ts` | Every mode has a valid layout, non-empty `glassesDesc`, and correct `isGlasses` flag; anaglyph modes have 9-element finite `lMat`/`rMat`; non-glasses modes have no matrices; Dubois energy check                                   |
+| File                    | What is tested                                                                                                                                                                                                                                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stereoPixels.test.ts`  | Output dimensions for all 4 layouts; alpha channel is always 255; anaglyph zero-shift pixel math; `previewDepth` renders depth not source; cross-eye vs parallel eye-sign assignment; `analyzeDepth`: uniform-map fallback, active range, convergence strategies, per-layout offset caps, slider clamping |
+| `persist.test.ts`       | `loadInitial` from localStorage and hash (with hash override); unknown key rejection; corrupted JSON recovery; `notifyChange` → `getShareUrl` round-trip; boolean 1/0 encoding; `clearPersisted` wipes storage and resets share URL                                                                       |
+| `utils.test.ts`         | `debounce`: no immediate call, fires after wait, deduplicates rapid calls, passes latest args, fires again after cooldown; `throttleRaf`: defers to rAF, deduplicates, re-fires after frame resolves                                                                                                      |
+| `anaglyphModes.test.ts` | Every mode has a valid layout, non-empty `glassesDesc`, and correct `isGlasses` flag; anaglyph modes have 9-element finite `lMat`/`rMat`; non-glasses modes have no matrices; Dubois energy check                                                                                                         |
 
 ### E2E Smoke Tests (Playwright)
 
-24 end-to-end tests in `tests/smoke.spec.ts` drive real Chromium (headless, SwiftShader WebGL) against the Vite dev server. `playwright.config.ts` starts the server automatically before the run and retries each test once on failure.
+26 end-to-end tests in `tests/smoke.spec.ts` drive real Chromium (headless, SwiftShader WebGL) against the Vite dev server. `playwright.config.ts` starts the server automatically before the run and retries each test once on failure.
 
-| Test                          | What is verified                                                           |
-| ----------------------------- | -------------------------------------------------------------------------- |
-| Page title                    | `<title>` is "Anaglyph 3D Studio"                                          |
-| 3D canvas visible             | `#c3d` is in the DOM and visible                                           |
-| Side panel visible            | `#panel` is visible                                                        |
-| Infobar visible               | `#infobar` is visible                                                      |
-| 2D modal hidden by default    | `#modal` has no `.show` class and `aria-hidden="true"`                     |
-| Panel toggle                  | Clicking `#ptoggle` adds/removes `.collapsed` on `#panel`                  |
-| Eye-separation slider         | Setting `#sSep` updates `#vSep` display text                               |
-| FOV slider                    | Setting `#sFov` updates `#vFov` display text                               |
-| Render-scale slider           | Setting `#sRenderScale` updates `#vRenderScale` display text               |
-| Mode selector                 | Switching `#selMode` to `ce` removes "Red" from `#infobarMode`             |
-| URL hash persistence          | Eye-sep change → hash contains `s=0.6` after 300 ms debounce               |
-| Reset All                     | `#bResetAll` restores `#vSep` to `0.32` and shows `#toast`                 |
-| 2D modal opens                | Clicking `#b2d` lazy-loads `depth2d.ts` and adds `.show` to `#modal`       |
-| 2D modal closes (X)           | Clicking `#mclose` removes `.show` and sets `aria-hidden="true"`           |
-| 2D modal closes (Esc)         | `Escape` key removes `.show` from `#modal`                                 |
-| Debug HUD                     | `?debug` flag mounts `#perf` overlay in the DOM                            |
-| Video Sandbox button visible  | `#bVid` is present and visible in the side panel                           |
-| Video modal hidden by default | `#videoModal` has no `.show` class and `aria-hidden="true"`                |
-| Video modal opens             | Clicking `#bVid` lazy-loads `video2d.ts` and adds `.show` to `#videoModal` |
-| Video modal closes (X)        | Clicking `#vidClose` removes `.show` and sets `aria-hidden="true"`         |
-| Video modal closes (Esc)      | `Escape` key removes `.show` from `#videoModal`                            |
-| Video parallax slider         | Setting `#sVidOff` updates `#vVidOff` display text                         |
-| Video convergence slider      | Setting `#sVidConv` updates `#vVidConv` display text                       |
-| Video mode selector options   | `#selVidMode` has 7 options covering all layouts incl. Dubois, Cross-Eye   |
+| Test                           | What is verified                                                           |
+| ------------------------------ | -------------------------------------------------------------------------- |
+| Page title                     | `<title>` is "Anaglyph 3D Studio"                                          |
+| 3D canvas visible              | `#c3d` is in the DOM and visible                                           |
+| Side panel visible             | `#panel` is visible                                                        |
+| Infobar visible                | `#infobar` is visible                                                      |
+| 2D modal hidden by default     | `#modal` has no `.show` class and `aria-hidden="true"`                     |
+| Panel toggle                   | Clicking `#ptoggle` adds/removes `.collapsed` on `#panel`                  |
+| Eye-separation slider          | Setting `#sSep` updates `#vSep` display text                               |
+| FOV slider                     | Setting `#sFov` updates `#vFov` display text                               |
+| Render-scale slider            | Setting `#sRenderScale` updates `#vRenderScale` display text               |
+| Mode selector                  | Switching `#selMode` to `ce` removes "Red" from `#infobarMode`             |
+| URL hash persistence           | Eye-sep change → hash contains `s=0.6` after 300 ms debounce               |
+| Reset All                      | `#bResetAll` restores `#vSep` to `0.32` and shows `#toast`                 |
+| 2D modal opens                 | Clicking `#b2d` lazy-loads `depth2d.ts` and adds `.show` to `#modal`       |
+| 2D modal closes (X)            | Clicking `#mclose` removes `.show` and sets `aria-hidden="true"`           |
+| 2D modal closes (Esc)          | `Escape` key removes `.show` from `#modal`                                 |
+| Debug HUD                      | `?debug` flag mounts `#perf` overlay in the DOM                            |
+| Video Sandbox button visible   | `#bVid` is present and visible in the side panel                           |
+| Video modal hidden by default  | `#videoModal` has no `.show` class and `aria-hidden="true"`                |
+| Video modal opens              | Clicking `#bVid` lazy-loads `video2d.ts` and adds `.show` to `#videoModal` |
+| Video modal closes (X)         | Clicking `#vidClose` removes `.show` and sets `aria-hidden="true"`         |
+| Video modal closes (Esc)       | `Escape` key removes `.show` from `#videoModal`                            |
+| Video parallax slider          | Setting `#sVidOff` updates `#vVidOff` display text                         |
+| Video convergence slider       | Setting `#sVidConv` updates `#vVidConv` display text                       |
+| Video mode selector options    | `#selVidMode` has 7 options covering all layouts incl. Dubois, Cross-Eye   |
+| 2D Auto-Tune button present    | `#bAutoTune` is visible inside `#modal` after opening                      |
+| Video Auto-Tune button present | `#bVidAutoTune` is visible inside `#videoModal` after opening              |
