@@ -8,7 +8,6 @@ export interface Config {
   grid: boolean;
   particles: boolean;
   renderScale: number;
-  useHalfFloat: boolean;
 }
 
 export const defaultCfg: Config = {
@@ -19,7 +18,6 @@ export const defaultCfg: Config = {
   grid: true,
   particles: true,
   renderScale: 1.0,
-  useHalfFloat: true,
 };
 
 export const defaultDepth2D = {

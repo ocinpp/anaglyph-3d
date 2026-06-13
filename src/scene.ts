@@ -52,7 +52,7 @@ export function initScene(canvas: HTMLCanvasElement): SceneAPI {
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
     format: THREE.RGBAFormat,
-    type: cfg.useHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
+    type: THREE.HalfFloatType,
   };
   const rtSize = (): [number, number] => [
     Math.max(1, Math.round(window.innerWidth * cfg.renderScale)),
